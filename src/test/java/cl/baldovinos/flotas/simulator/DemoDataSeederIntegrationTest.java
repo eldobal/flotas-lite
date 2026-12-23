@@ -16,7 +16,7 @@ import org.springframework.test.context.TestPropertySource;
  * y el reloj del simulador queda apagado para que no escriba mientras corren las otras pruebas.
  */
 @ActiveProfiles("demo")
-@TestPropertySource(properties = "app.simulator.enabled=false")
+@TestPropertySource(properties = {"app.simulator.enabled=false", "app.demo.password=clave-de-prueba-123"})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DemoDataSeederIntegrationTest extends IntegrationTest {
 

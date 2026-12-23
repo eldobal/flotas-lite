@@ -7,7 +7,7 @@ Con el perfil `demo`, la app se llena sola: tres vehículos recorren Santiago, g
 Arranca con `./run.sh` (perfil `demo`). En otra terminal:
 
 ```bash
-node tools/escuchar.mjs demo@flotas.dev demo1234
+node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO
 ```
 
 Cada 2 segundos llegan posiciones de `SIM-001` (camión), `SIM-002` (furgón) y `SIM-003` (moto). Las alertas de velocidad aparecen seguido, porque los vehículos a veces superan su límite. La moto entra y sale del Parque O'Higgins, y el camión pasa por Providencia: esas alertas de geocerca tardan un par de minutos, porque hay que recorrer el trazado.
@@ -22,7 +22,7 @@ En Swagger, `GET /api/alerts` muestra lo mismo que llega por el WebSocket.
 
 **Semilla fija en los tests.** Con `new Random(42)`, la velocidad simulada es siempre la misma en la prueba. Sin semilla, un test podría fallar a veces y no otras, y no sabrías por qué.
 
-**La clave de la demo es pública.** Los vehículos `SIM-00x` usan una clave fija (`demo-sim-001`, etc.), para que el simulador pueda enviar sin esperar la clave real. Esto solo existe en el perfil `demo`: una clave real se muestra una vez y nunca se guarda en claro.
+La clave del usuario demo no está en el código: sale de `DEMO_PASSWORD`. En cambio, los vehículos `SIM-00x` usan claves GPS fijas (`demo-sim-001`, etc.), para que el simulador pueda enviar sin esperar la clave real. Son públicas, y solo existen en el perfil `demo`. Una clave real se muestra una vez y nunca se guarda en claro.
 
 **El seeder es idempotente.** [DemoDataSeeder](../src/main/java/cl/baldovinos/flotas/simulator/DemoDataSeeder.java) crea usuario, geocercas y vehículos solo si faltan. Reiniciar la app no duplica nada. La prueba `elSeederCreaLosDatosUnaSolaVezAunqueSeCorraDeNuevo` lo comprueba.
 

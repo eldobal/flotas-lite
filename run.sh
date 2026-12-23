@@ -5,5 +5,7 @@ set -e
 cd "$(dirname "$0")"
 JAVA_HOME=$(/usr/libexec/java_home -v 21)
 JWT_SECRET=${JWT_SECRET:-$(openssl rand -base64 32)}
-export JAVA_HOME JWT_SECRET
+DEMO_PASSWORD=${DEMO_PASSWORD:-$(openssl rand -hex 12)}
+export JAVA_HOME JWT_SECRET DEMO_PASSWORD
+echo "Clave del usuario demo: $DEMO_PASSWORD (solo se crea la primera vez)"
 exec ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo "$@"

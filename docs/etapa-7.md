@@ -7,7 +7,7 @@ Hasta ahora la app tenía que preguntar a la API cada pocos segundos. Ahora el s
 Reinicia la app con `./run.sh` (antes detén la anterior con `Ctrl+C`). En otra terminal, escucha con tu usuario:
 
 ```bash
-node tools/escuchar.mjs demo@flotas.dev demo1234
+node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO
 ```
 
 Verás `conectado: escuchando...`. Ahora envía posiciones de un vehículo, como en las etapas 4 a 6. Cada una aparece en `/topic/fleet`, y las alertas en `/topic/alerts`.

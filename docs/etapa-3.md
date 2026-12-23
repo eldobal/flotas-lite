@@ -20,7 +20,7 @@ Para crear la cuenta de prueba, arranca con el perfil `demo`:
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Cuenta: `demo@flotas.dev` / `demo1234`.
+Cuenta: `demo@flotas.dev` / `TU_CLAVE_DEMO`.
 
 ## Probarlo
 
@@ -33,7 +33,7 @@ curl -i localhost:8080/api/vehicles
 Responde **401**: falta el token.
 
 ```bash
-curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"demo@flotas.dev","password":"demo1234"}'
+curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"demo@flotas.dev","password":"TU_CLAVE_DEMO"}'
 ```
 
 Copia el valor de `accessToken` y úsalo:

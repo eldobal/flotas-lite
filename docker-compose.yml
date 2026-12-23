@@ -31,6 +31,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET con al menos 32 caracteres}
       # Usa "demo" para cargar los vehículos simulados; déjalo vacío en otros casos.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      # Clave del usuario demo. Solo se usa con el perfil demo.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy

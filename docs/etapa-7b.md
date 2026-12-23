@@ -11,7 +11,7 @@ Reinicia la app con `./run.sh`. Ya está aplicada la migración `V2__refresh_tok
 
 ```bash
 # 1. Login: recibes accessToken y refreshToken
-curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"demo@flotas.dev","password":"demo1234"}'
+curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"demo@flotas.dev","password":"TU_CLAVE_DEMO"}'
 
 # 2. Renovar: el refreshToken anterior ya no sirve
 curl -s localhost:8080/api/auth/refresh -H 'Content-Type: application/json' -d '{"refreshToken":"PEGA_EL_REFRESH"}'

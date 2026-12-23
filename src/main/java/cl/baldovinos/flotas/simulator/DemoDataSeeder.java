@@ -11,6 +11,7 @@ import cl.baldovinos.flotas.vehicles.VehicleRepository;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.boot.ApplicationArguments;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,13 +32,15 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final PasswordEncoder passwords;
     private final VehicleRepository vehicles;
     private final GeofenceService geofences;
+    private final String clave;
 
     DemoDataSeeder(UserRepository users, PasswordEncoder passwords, VehicleRepository vehicles,
-            GeofenceService geofences) {
+            GeofenceService geofences, @Value("${app.demo.password:}") String clave) {
         this.users = users;
         this.passwords = passwords;
         this.vehicles = vehicles;
         this.geofences = geofences;
+        this.clave = clave;
     }
 
     /**
@@ -51,7 +54,11 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (users.findByEmailIgnoreCase(EMAIL).isEmpty()) {
-            users.save(new User(EMAIL, passwords.encode("demo1234"), "Demo"));
+            // shortcut: sin DEMO_PASSWORD no hay usuario demo; se falla al arrancar en vez de usar una clave fija.
+            if (clave.isBlank()) {
+                throw new IllegalStateException("Define DEMO_PASSWORD para el perfil demo");
+            }
+            users.save(new User(EMAIL, passwords.encode(clave), "Demo"));
         }
         for (var nombre : GEOCERCAS) {
             if (geofences.list().stream().noneMatch(g -> g.name().equals(nombre))) {

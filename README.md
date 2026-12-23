@@ -37,7 +37,7 @@ export JWT_SECRET=$(openssl rand -base64 32)
 docker compose up -d --build
 ```
 
-La API queda en `http://localhost:8080`. Para cargar los vehículos simulados, agrega `SPRING_PROFILES_ACTIVE=demo`.
+La API queda en `http://localhost:8080`. Para cargar los vehículos simulados y el usuario demo, agrega `SPRING_PROFILES_ACTIVE=demo` y `DEMO_PASSWORD`.
 
 **Base en Docker y app desde Maven** (para desarrollar con recarga manual):
 
@@ -46,13 +46,13 @@ docker compose up -d --wait db
 ./run.sh
 ```
 
-`run.sh` usa Java 21 y crea un `JWT_SECRET` nuevo si no defines uno. Arranca con el perfil `demo`.
+`run.sh` usa Java 21, crea un `JWT_SECRET` nuevo si no defines uno y una `DEMO_PASSWORD` para el usuario demo, que muestra al arrancar. Arranca con el perfil `demo`.
 
 ## Probarlo
 
 - **Tests:** `./mvnw verify` (necesita Docker, para la base de Testcontainers).
-- **Swagger:** `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `demo1234`.
-- **Tiempo real:** `node tools/escuchar.mjs demo@flotas.dev demo1234` muestra las posiciones y alertas en la terminal.
+- **Swagger:** `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `TU_CLAVE_DEMO`.
+- **Tiempo real:** `node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO` muestra las posiciones y alertas en la terminal.
 
 ## Endpoints
 

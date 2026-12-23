@@ -19,6 +19,9 @@ app:
     secret: ${JWT_SECRET:}
     ttl: PT1H
     refresh-ttl: P30D
+  demo:
+    # Clave del usuario demo (solo perfil demo). Si no existe, el seeder falla al arrancar.
+    password: ${DEMO_PASSWORD:}
   simulator:
     # Solo tiene efecto con el perfil demo: mueve los vehículos SIM-00x cada tick-ms.
     enabled: true

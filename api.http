@@ -1,0 +1,109 @@
+### Flotas Lite: peticiones de ejemplo.
+### Se usan con la extensión REST Client de VS Code o con el cliente HTTP de IntelliJ.
+### Arranca la app antes (./run.sh o docker compose) y ejecuta las peticiones en orden.
+
+@baseUrl = http://localhost:8080
+@email = demo@flotas.dev
+@password = TU_CLAVE_DEMO
+# Clave GPS de SIM-001 en el perfil demo. Para un vehículo nuevo, pega la clave de la petición "crearVehiculo".
+@deviceKey = demo-sim-001
+
+### 1. Iniciar sesión: guarda accessToken y refreshToken para las demás peticiones
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### 2. Renovar la sesión: el refreshToken de login ya no sirve después de esto
+# @name refresh
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+### 3. Sin token: debe responder 401
+GET {{baseUrl}}/api/vehicles
+
+### 4. Listar vehículos
+GET {{baseUrl}}/api/vehicles
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 5. Crear un vehículo: la clave GPS aparece una sola vez. La patente no se puede repetir.
+# @name crearVehiculo
+POST {{baseUrl}}/api/vehicles
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "plate": "AB-1234",
+  "name": "Camión de prueba",
+  "speedLimitKmh": 60
+}
+
+### 6. Ver el vehículo creado en la petición 5, con su última posición
+GET {{baseUrl}}/api/vehicles/{{crearVehiculo.response.body.$.vehicle.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 7. Enviar una posición, como lo haría el GPS (sin token, con la clave del dispositivo)
+POST {{baseUrl}}/api/telemetry
+X-Device-Key: {{deviceKey}}
+Content-Type: application/json
+
+{
+  "lat": -33.4372,
+  "lng": -70.6506,
+  "speedKmh": 42.5,
+  "heading": 90
+}
+
+### 8. Historial de posiciones (las 10 más recientes)
+GET {{baseUrl}}/api/vehicles/{{crearVehiculo.response.body.$.vehicle.id}}/positions?limit=10
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 9. Crear una geocerca (el nombre puede repetirse; el id se toma de esta respuesta): el polígono va en GeoJSON, con [longitud, latitud]
+# @name crearGeocerca
+POST {{baseUrl}}/api/geofences
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Bodega de prueba",
+  "area": {
+    "type": "Polygon",
+    "coordinates": [[[-70.70, -33.45], [-70.69, -33.45], [-70.69, -33.44], [-70.70, -33.44], [-70.70, -33.45]]]
+  }
+}
+
+### 10. Listar geocercas
+GET {{baseUrl}}/api/geofences
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 11. Desactivar la geocerca de la petición 9 (no se borra: queda inactiva)
+DELETE {{baseUrl}}/api/geofences/{{crearGeocerca.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 12. Alertas abiertas (sin reconocer). Requiere alguna: ejecuta la petición 7 con un vehículo a exceso de velocidad.
+# @name alertas
+GET {{baseUrl}}/api/alerts?open=true
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 13. Reconocer la primera alerta de la petición 12. Repetirla no cambia nada.
+POST {{baseUrl}}/api/alerts/{{alertas.response.body.$[0].id}}/acknowledge
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 14. Cerrar sesión: el refreshToken deja de servir
+POST {{baseUrl}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+### Tiempo real: el WebSocket (/ws, STOMP) no lo prueba REST Client.
+### Usa: node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO
