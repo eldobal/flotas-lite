@@ -1,0 +1,190 @@
+package cl.baldovinos.flotas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
+import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent.Type;
+import cl.baldovinos.flotas.telemetry.PositionRecordedEvent;
+import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@RecordApplicationEvents
+class TelemetryIntegrationTest extends IntegrationTest {
+
+    private static final String T1 = "2026-12-22T14:00:00Z";
+    private static final String T2 = "2026-12-22T15:00:00Z";
+
+    @Autowired
+    ApplicationEvents events;
+
+    private String token;
+
+    @BeforeEach
+    void iniciarSesion() throws Exception {
+        token = loginToken();
+    }
+
+    @Test
+    void unaLecturaGuardaLaUltimaPosicionYEmiteUnEvento() throws Exception {
+        var vehiculo = crearVehiculo("TL-0001");
+
+        enviar(vehiculo.key(), """
+                {"lat":-33.4372,"lng":-70.6506,"speedKmh":42.5,"heading":90,"recordedAt":"%s"}
+                """.formatted(T1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber());
+
+        mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id())))
+                .andExpect(jsonPath("$.lastPosition.lat").value(-33.4372))
+                .andExpect(jsonPath("$.lastPosition.speedKmh").value(42.5));
+        assertThat(events.stream(PositionRecordedEvent.class).count()).isEqualTo(1);
+    }
+
+    @Test
+    void sinClaveConClaveAjenaOConVehiculoInactivoDa401() throws Exception {
+        var vehiculo = crearVehiculo("TL-0002");
+
+        enviar(null, POSICION).andExpect(status().isUnauthorized());
+        enviar("clave-que-no-existe", POSICION).andExpect(status().isUnauthorized());
+
+        mvc.perform(conToken(delete("/api/vehicles/" + vehiculo.id()))).andExpect(status().isNoContent());
+        enviar(vehiculo.key(), POSICION).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unaLecturaAntiguaNoPisaLaUltimaPosicion() throws Exception {
+        var vehiculo = crearVehiculo("TL-0003");
+
+        enviar(vehiculo.key(), posicion(T2, 10)).andExpect(status().isCreated());
+        enviar(vehiculo.key(), posicion(T1, 99)).andExpect(status().isCreated());
+
+        mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id())))
+                .andExpect(jsonPath("$.lastPosition.recordedAt").value(T2))
+                .andExpect(jsonPath("$.lastPosition.speedKmh").value(10.0));
+        mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id() + "/positions")))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].recordedAt").value(T2));
+    }
+
+    @Test
+    void datosImposiblesDevuelven400() throws Exception {
+        var vehiculo = crearVehiculo("TL-0004");
+
+        enviar(vehiculo.key(), """
+                {"lat":95,"lng":-70.6,"speedKmh":10,"heading":360}
+                """).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.lat").exists())
+                .andExpect(jsonPath("$.errors.heading").exists());
+        enviar(vehiculo.key(), posicion(Instant.now().plusSeconds(3600).toString(), 10))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.recordedAtNotInFuture").exists());
+    }
+
+    @Test
+    void elHistorialRequiereJwtYRespetaElLimite() throws Exception {
+        var vehiculo = crearVehiculo("TL-0005");
+        enviar(vehiculo.key(), posicion(T1, 10)).andExpect(status().isCreated());
+        enviar(vehiculo.key(), posicion(T2, 20)).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/vehicles/" + vehiculo.id() + "/positions")).andExpect(status().isUnauthorized());
+        mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id() + "/positions?limit=1")))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].speedKmh").value(20.0));
+        mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id() + "/positions?limit=0")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(conToken(get("/api/vehicles/999999/positions"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void entrarYSalirDeUnaGeocercaEmiteUnEventoPorCruce() throws Exception {
+        var vehiculo = crearVehiculo("TL-0006");
+        crearGeocerca();
+
+        enviar(vehiculo.key(), en(-33.60, "2026-12-22T14:00:00Z")).andExpect(status().isCreated()); // fuera
+        assertThat(cruces()).isEmpty();
+        enviar(vehiculo.key(), en(-33.45, "2026-12-22T14:01:00Z")).andExpect(status().isCreated()); // entra
+        enviar(vehiculo.key(), en(-33.46, "2026-12-22T14:02:00Z")).andExpect(status().isCreated()); // sigue dentro
+        assertThat(cruces()).containsExactly(Type.ENTER);
+        enviar(vehiculo.key(), en(-33.60, "2026-12-22T14:00:30Z")).andExpect(status().isCreated()); // atrasada
+        assertThat(cruces()).containsExactly(Type.ENTER);
+        enviar(vehiculo.key(), en(-33.60, "2026-12-22T14:03:00Z")).andExpect(status().isCreated()); // sale
+        assertThat(cruces()).containsExactly(Type.ENTER, Type.EXIT);
+    }
+
+    @Test
+    void desactivarUnaGeocercaNoCuentaComoSalida() throws Exception {
+        var vehiculo = crearVehiculo("TL-0007");
+        var geocerca = crearGeocerca();
+        enviar(vehiculo.key(), en(-33.45, T1)).andExpect(status().isCreated());
+
+        mvc.perform(conToken(delete("/api/geofences/" + geocerca))).andExpect(status().isNoContent());
+        enviar(vehiculo.key(), en(-33.45, T2)).andExpect(status().isCreated());
+
+        assertThat(cruces()).containsExactly(Type.ENTER);
+    }
+
+    private List<Type> cruces() {
+        return events.stream(GeofenceTransitionEvent.class).map(GeofenceTransitionEvent::type).toList();
+    }
+
+    private static String en(double lat, String recordedAt) {
+        return """
+                {"lat":%s,"lng":-70.65,"speedKmh":10,"heading":180,"recordedAt":"%s"}
+                """.formatted(lat, recordedAt);
+    }
+
+    private int crearGeocerca() throws Exception {
+        var body = mvc.perform(conToken(post("/api/geofences")).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Bodega","area":{"type":"Polygon","coordinates":
+                          [[[-70.7,-33.5],[-70.6,-33.5],[-70.6,-33.4],[-70.7,-33.4],[-70.7,-33.5]]]}}
+                        """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private static final String POSICION = posicion(T1, 10);
+
+    private static String posicion(String recordedAt, double speed) {
+        return """
+                {"lat":-33.44,"lng":-70.65,"speedKmh":%s,"heading":180,"recordedAt":"%s"}
+                """.formatted(speed, recordedAt);
+    }
+
+    private record Vehiculo(int id, String key) {
+    }
+
+    private Vehiculo crearVehiculo(String placa) throws Exception {
+        var body = mvc.perform(conToken(post("/api/vehicles")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"plate\":\"%s\",\"name\":\"Camión\",\"speedLimitKmh\":60}".formatted(placa)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return new Vehiculo(JsonPath.read(body, "$.vehicle.id"), JsonPath.read(body, "$.deviceKey"));
+    }
+
+    private ResultActions enviar(String clave, String json) throws Exception {
+        var request = post("/api/telemetry").contentType(MediaType.APPLICATION_JSON).content(json);
+        if (clave != null) {
+            request.header("X-Device-Key", clave);
+        }
+        return mvc.perform(request);
+    }
+
+    private MockHttpServletRequestBuilder conToken(MockHttpServletRequestBuilder request) {
+        return request.header("Authorization", "Bearer " + token);
+    }
+}

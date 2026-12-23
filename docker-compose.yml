@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    # La imagen oficial solo existe para amd64; en un Mac con chip Apple se ejecuta emulada.
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: flotas
+      POSTGRES_USER: flotas
+      POSTGRES_PASSWORD: flotas
+    ports:
+      - "127.0.0.1:5432:5432" # solo accesible desde este equipo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost: durante la inicialización Postgres solo escucha por socket y aún no está listo.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U flotas -d flotas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    ports:
+      # Por defecto 8080. Si ya tienes otra app ahí, cambia API_PORT.
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/flotas
+      DB_USER: flotas
+      DB_PASSWORD: flotas
+      # Obligatorio: sin él, compose no arranca. Mínimo 32 caracteres.
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET con al menos 32 caracteres}
+      # Usa "demo" para cargar los vehículos simulados; déjalo vacío en otros casos.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db-data:

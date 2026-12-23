@@ -1,0 +1,103 @@
+# Flotas Lite
+
+Backend en Spring Boot para rastrear una flota de vehículos: recibe posiciones GPS, detecta cuándo entran o salen de geocercas (zonas en un mapa), genera alertas y las transmite en tiempo real.
+
+Está pensado como proyecto de aprendizaje, con una guía por etapa en [`docs/`](docs/). Cada guía explica lo que se construyó, con comparaciones con Flutter.
+
+## Stack
+
+- Java 21, Spring Boot 4.2, Spring Security con JWT
+- PostgreSQL 17 con PostGIS, migraciones con Flyway
+- WebSocket con STOMP para el tiempo real
+- Tests de integración con Testcontainers (una base PostGIS real)
+
+## Requisitos
+
+- Java 21 (`java -version`)
+- Docker. En Mac, [Colima](https://github.com/abiosoft/colima) funciona bien:
+
+```bash
+brew install colima docker docker-compose
+colima start --cpu 2 --memory 4 --vm-type vz --vz-rosetta
+```
+
+Si los tests no encuentran Docker en Colima, define estas variables antes de correrlos:
+
+```bash
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+```
+
+## Correrlo
+
+**Todo en Docker** (base y API):
+
+```bash
+export JWT_SECRET=$(openssl rand -base64 32)
+docker compose up -d --build
+```
+
+La API queda en `http://localhost:8080`. Para cargar los vehículos simulados, agrega `SPRING_PROFILES_ACTIVE=demo`.
+
+**Base en Docker y app desde Maven** (para desarrollar con recarga manual):
+
+```bash
+docker compose up -d --wait db
+./run.sh
+```
+
+`run.sh` usa Java 21 y crea un `JWT_SECRET` nuevo si no defines uno. Arranca con el perfil `demo`.
+
+## Probarlo
+
+- **Tests:** `./mvnw verify` (necesita Docker, para la base de Testcontainers).
+- **Swagger:** `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `demo1234`.
+- **Tiempo real:** `node tools/escuchar.mjs demo@flotas.dev demo1234` muestra las posiciones y alertas en la terminal.
+
+## Endpoints
+
+| Método y ruta | Para qué | Acceso |
+|---|---|---|
+| `POST /api/auth/login` | Iniciar sesión: entrega access token y refresh token | Público |
+| `POST /api/auth/refresh` | Cambiar un refresh token por un par nuevo | Público |
+| `POST /api/auth/logout` | Cerrar la sesión del refresh token | Público |
+| `GET/POST /api/vehicles` | Listar y crear vehículos (al crear, devuelve la clave GPS una vez) | JWT |
+| `GET/PUT/DELETE /api/vehicles/{id}` | Ver, editar y desactivar un vehículo | JWT |
+| `GET /api/vehicles/{id}/positions` | Historial de posiciones | JWT |
+| `POST /api/telemetry` | Recibir una posición del GPS (cabecera `X-Device-Key`) | Clave GPS |
+| `GET/POST /api/geofences` | Listar y crear geocercas | JWT |
+| `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | JWT |
+| `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | JWT |
+| `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | JWT |
+| `/ws` (STOMP) | Temas `/topic/fleet` y `/topic/alerts`, solo lectura | JWT en CONNECT |
+
+## Estructura
+
+```
+src/main/java/cl/baldovinos/flotas/
+  auth/        login, refresh tokens y logout
+  vehicles/    vehículos y sus claves GPS
+  telemetry/   recepción de posiciones e historial
+  geofences/   polígonos en PostGIS y detección de entradas y salidas
+  alerts/      alertas de geocerca y velocidad, notificaciones
+  live/        envío en tiempo real por WebSocket
+  simulator/   vehículos simulados del perfil demo
+  config/      seguridad, WebSocket, Swagger
+  common/      errores en formato Problem Details (RFC 9457)
+```
+
+## Guías
+
+1. [Base y datos](docs/etapa-1.md)
+2. [Vehículos](docs/etapa-2.md)
+3. [Seguridad](docs/etapa-3.md)
+4. [Telemetría](docs/etapa-4.md)
+5. [Geocercas](docs/etapa-5.md)
+6. [Alertas](docs/etapa-6.md)
+7. [Tiempo real](docs/etapa-7.md)
+7b. [Renovar la sesión](docs/etapa-7b.md)
+8. [Demo y simulador](docs/etapa-8.md)
+
+## Integración continua
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre los tests y construye la imagen en cada push y pull request.

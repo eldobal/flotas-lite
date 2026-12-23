@@ -1,0 +1,84 @@
+package cl.baldovinos.flotas.alerts;
+
+import cl.baldovinos.flotas.common.NotFoundException;
+import cl.baldovinos.flotas.geofences.GeofenceService;
+import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
+import cl.baldovinos.flotas.telemetry.OverspeedEvent;
+import cl.baldovinos.flotas.vehicles.VehicleService;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Convierte los eventos de la flota en alertas. Los @EventListener corren dentro de la transacción de la lectura:
+ * se guardan la posición y su alerta, o ninguna de las dos.
+ */
+@Service
+@Transactional
+public class AlertService {
+
+    private static final Locale CHILE = Locale.forLanguageTag("es-CL");
+
+    private final AlertRepository alerts;
+    private final VehicleService vehicles;
+    private final GeofenceService geofences;
+    private final ApplicationEventPublisher events;
+
+    AlertService(AlertRepository alerts, VehicleService vehicles, GeofenceService geofences,
+            ApplicationEventPublisher events) {
+        this.alerts = alerts;
+        this.vehicles = vehicles;
+        this.geofences = geofences;
+        this.events = events;
+    }
+
+    @EventListener
+    public void onGeofenceTransition(GeofenceTransitionEvent e) {
+        var geofence = geofences.get(e.geofenceId());
+        var plate = vehicles.get(e.vehicleId()).plate();
+        switch (e.type()) {
+            case ENTER -> {
+                if (geofence.alertOnEnter()) {
+                    save(new Alert(Alert.Type.GEOFENCE_ENTER, e.vehicleId(), e.geofenceId(),
+                            plate + " entró a " + geofence.name(), e.lat(), e.lng()));
+                }
+            }
+            case EXIT -> {
+                if (geofence.alertOnExit()) {
+                    save(new Alert(Alert.Type.GEOFENCE_EXIT, e.vehicleId(), e.geofenceId(),
+                            plate + " salió de " + geofence.name(), e.lat(), e.lng()));
+                }
+            }
+        }
+    }
+
+    @EventListener
+    public void onOverspeed(OverspeedEvent e) {
+        var message = String.format(CHILE, "%s va a %.1f km/h (límite %.1f)",
+                vehicles.get(e.vehicleId()).plate(), e.speedKmh(), e.limitKmh());
+        save(new Alert(Alert.Type.OVERSPEED, e.vehicleId(), null, message, e.lat(), e.lng()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AlertResponse> list(boolean onlyOpen, int limit) {
+        var page = PageRequest.of(0, limit);
+        var found = onlyOpen
+                ? alerts.findByAcknowledgedAtIsNullOrderByCreatedAtDescIdDesc(page)
+                : alerts.findAllByOrderByCreatedAtDescIdDesc(page);
+        return found.stream().map(AlertResponse::from).toList();
+    }
+
+    public AlertResponse acknowledge(long id) {
+        var alert = alerts.findById(id).orElseThrow(() -> new NotFoundException("No existe la alerta " + id));
+        alert.acknowledge(); // Hibernate guarda el cambio al cerrar la transacción.
+        return AlertResponse.from(alert);
+    }
+
+    private void save(Alert alert) {
+        events.publishEvent(new AlertCreatedEvent(AlertResponse.from(alerts.save(alert))));
+    }
+}

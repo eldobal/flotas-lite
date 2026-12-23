@@ -1,0 +1,60 @@
+package cl.baldovinos.flotas.config;
+
+import cl.baldovinos.flotas.live.LiveSessions;
+import java.security.Principal;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.stereotype.Component;
+
+/**
+ * Controla lo que llega por STOMP. CONNECT valida el JWT: los navegadores no pueden enviar cabeceras al abrir el WebSocket.
+ * Los clientes solo escuchan; los mensajes los publica el servidor.
+ */
+@Component
+class StompAuthInterceptor implements ChannelInterceptor {
+
+    private final JwtDecoder jwtDecoder;
+    private final LiveSessions sessions;
+
+    StompAuthInterceptor(JwtDecoder jwtDecoder, LiveSessions sessions) {
+        this.jwtDecoder = jwtDecoder;
+        this.sessions = sessions;
+    }
+
+    @Override
+    public Message<?> preSend(Message<?> message, MessageChannel channel) {
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor == null) {
+            return message;
+        }
+        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+            var jwt = autenticar(accessor.getFirstNativeHeader("Authorization"));
+            accessor.setUser(jwt::getSubject);
+            sessions.venceEn(accessor.getSessionId(), jwt.getExpiresAt());
+        } else if (StompCommand.SEND.equals(accessor.getCommand())) {
+            throw new MessageDeliveryException("Los clientes solo escuchan: no pueden enviar mensajes");
+        } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand()) && accessor.getUser() == null) {
+            throw new MessageDeliveryException("Suscripción sin sesión autenticada");
+        }
+        return message;
+    }
+
+    private Jwt autenticar(String cabecera) {
+        if (cabecera == null || !cabecera.startsWith("Bearer ")) {
+            throw new MessageDeliveryException("Falta el token: envía Authorization: Bearer <token> en CONNECT");
+        }
+        try {
+            return jwtDecoder.decode(cabecera.substring("Bearer ".length()));
+        } catch (JwtException e) {
+            throw new MessageDeliveryException("Token inválido o vencido");
+        }
+    }
+}

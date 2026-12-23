@@ -1,0 +1,9 @@
+# Lo que no entra en la imagen. Los tests y la documentación no son parte de la app.
+target/
+docs/
+tools/
+.git/
+.idea/
+*.log
+.env
+.env.*
