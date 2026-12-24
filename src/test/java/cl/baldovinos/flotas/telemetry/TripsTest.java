@@ -24,8 +24,8 @@ class TripsTest {
         punto(0, 0.00, 40);
         punto(1, 0.01, 40);
         punto(2, 0.02, 0);
-        punto(12, 0.02001, 0); // ruido del GPS: no suma distancia
-        punto(13, 0.03, 40);
+        punto(8, 0.02001, 0); // ruido del GPS: no suma distancia
+        punto(9, 0.03, 40);
 
         var resumen = Trips.of(puntos);
 
@@ -39,8 +39,8 @@ class TripsTest {
     void unaDetencionCortaNoCortaElViaje() {
         punto(0, 0.00, 40);
         punto(1, 0.01, 0);
-        punto(10, 0.01, 0);
-        punto(11, 0.02, 40);
+        punto(3, 0.01, 0);
+        punto(4, 0.02, 40);
 
         var resumen = Trips.of(puntos);
 
@@ -65,7 +65,7 @@ class TripsTest {
     void sinLecturasOSoloDetenidoNoHayViajes() {
         assertThat(Trips.of(List.of()).trips()).isEmpty();
         punto(0, 0, 0);
-        punto(10, 0, 0);
+        punto(6, 0, 0);
         assertThat(Trips.of(puntos).trips()).isEmpty();
         assertThat(Trips.of(puntos).stops()).hasSize(1);
     }

@@ -9,7 +9,7 @@ El historial son puntos sueltos. Aquí se convierten en algo útil: cuánto andu
 ## Las reglas
 
 - **Detenido:** menos de 3 km/h.
-- **Parada:** detenido 10 minutos o más. Separa dos viajes.
+- **Parada:** detenido 5 minutos o más. Separa dos viajes.
 - **Silencio:** más de 10 minutos sin lecturas también corta el viaje, y el salto no suma distancia.
 - **Ruido:** entre dos lecturas detenidas no se suma distancia, porque el GPS «tiembla».
 

@@ -64,7 +64,7 @@ class TelemetryController {
 
     @Operation(summary = "Viajes, paradas y distancia de un vehículo",
             description = "Por defecto, las últimas 24 horas; el rango máximo es de 7 días. Detenido: menos de 3 km/h. "
-                    + "Parada: detenido 10 minutos o más. Un silencio de más de 10 minutos también corta el viaje. "
+                    + "Parada: detenido 5 minutos o más. Un silencio de más de 10 minutos también corta el viaje. "
                     + "Se calcula al pedirlo; la retención de posiciones es de 30 días.")
     @ApiResponses({
             @ApiResponse(responseCode = "400", description = "'from' posterior a 'to', o rango mayor a 7 días"),
