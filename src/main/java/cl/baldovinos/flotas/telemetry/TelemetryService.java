@@ -8,15 +8,18 @@ import cl.baldovinos.flotas.common.RandomKeys;
 import cl.baldovinos.flotas.vehicles.VehicleRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Recibe lecturas del GPS: identifica el vehículo, guarda el historial, actualiza la última posición
@@ -27,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TelemetryService {
 
     private static final Logger log = LoggerFactory.getLogger(TelemetryService.class);
+
+    private static final Instant SIN_LIMITE = Instant.parse("9999-01-01T00:00:00Z");
 
     private final VehicleRepository vehicles;
     private final PositionRepository positions;
@@ -77,6 +82,13 @@ public class TelemetryService {
         return saved.getId();
     }
 
+    /** Todo o nada. De la más antigua a la más nueva, para que geocercas y excesos ocurran en orden. */
+    public int ingestBatch(String deviceKey, List<TelemetryRequest> readings) {
+        readings.stream().sorted(Comparator.comparing(TelemetryRequest::recordedAt))
+                .forEach(r -> ingest(deviceKey, r));
+        return readings.size();
+    }
+
     // Cada noche, borra las posiciones vencidas. La última posición vive en vehicles y no se toca.
     // shortcut: un solo DELETE que recorre la tabla; con millones de filas por noche, particionar por mes.
     @Scheduled(cron = "0 15 4 * * *")
@@ -84,12 +96,36 @@ public class TelemetryService {
         log.info("Retención: {} posiciones borradas", positions.deleteOlderThan(Instant.now().minus(retencion)));
     }
 
+    /** Del más nuevo al más antiguo. from, to y el cursor (before, beforeId) son opcionales. */
+    /** Viajes y paradas del rango; por defecto, las últimas 24 horas. */
     @Transactional(readOnly = true)
-    public List<PositionView> history(long vehicleId, int limit) {
+    public Trips.Summary trips(long vehicleId, Instant from, Instant to) {
+        var hasta = to != null ? to : Instant.now();
+        var desde = from != null ? from : hasta.minus(Duration.ofDays(1));
+        if (desde.isAfter(hasta) || Duration.between(desde, hasta).compareTo(Duration.ofDays(7)) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rango debe ser de 0 a 7 días");
+        }
         if (!vehicles.existsById(vehicleId)) {
             throw new NotFoundException("No existe el vehículo " + vehicleId);
         }
-        return positions.findByVehicleIdOrderByRecordedAtDesc(vehicleId, PageRequest.of(0, limit))
+        return Trips.of(positions.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicleId, desde, hasta));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PositionView> history(long vehicleId, Instant from, Instant to, Instant before, Long beforeId,
+            int limit) {
+        if ((before == null) != (beforeId == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "before y beforeId se envían juntos");
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from no puede ser posterior a to");
+        }
+        if (!vehicles.existsById(vehicleId)) {
+            throw new NotFoundException("No existe el vehículo " + vehicleId);
+        }
+        return positions.history(vehicleId, from != null ? from : Instant.EPOCH, to != null ? to : SIN_LIMITE,
+                        before != null ? before : SIN_LIMITE, beforeId != null ? beforeId : Long.MAX_VALUE,
+                        PageRequest.of(0, limit))
                 .stream().map(PositionView::from).toList();
     }
 }

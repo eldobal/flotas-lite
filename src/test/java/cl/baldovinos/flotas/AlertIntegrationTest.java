@@ -1,6 +1,7 @@
 package cl.baldovinos.flotas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -142,8 +143,9 @@ class AlertIntegrationTest extends IntegrationTest {
             assertThat(consola).doesNotContain("alerta confirmada"); // todavía no hay commit
         });
 
-        assertThat(consola).contains("[notificación] OVERSPEED — alerta confirmada")
-                .doesNotContain("alerta revertida");
+        // El aviso sale en otro hilo.
+        await().untilAsserted(() -> assertThat(consola).contains("[notificación] OVERSPEED — alerta confirmada"));
+        assertThat(consola).doesNotContain("alerta revertida");
     }
 
     private static AlertCreatedEvent evento(String mensaje) {

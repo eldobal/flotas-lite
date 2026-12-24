@@ -109,3 +109,21 @@ Content-Type: application/json
 
 ### Tiempo real: el WebSocket (/ws, STOMP) no lo prueba REST Client.
 ### Usa: node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO
+
+### Historial por rango de fechas. Para la página siguiente, agrega before y beforeId del último elemento.
+GET {{baseUrl}}/api/vehicles/{{crearVehiculo.response.body.$.vehicle.id}}/positions?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z&limit=2
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Lote de lecturas acumuladas sin conexión (cada una con su recordedAt)
+POST {{baseUrl}}/api/telemetry/batch
+X-Device-Key: {{crearVehiculo.response.body.$.deviceKey}}
+Content-Type: application/json
+
+{"readings": [
+  {"lat": -33.4372, "lng": -70.6506, "speedKmh": 40, "heading": 90, "recordedAt": "2026-12-24T10:00:00Z"},
+  {"lat": -33.4375, "lng": -70.6490, "speedKmh": 42, "heading": 95, "recordedAt": "2026-12-24T10:00:10Z"}
+]}
+
+### Viajes, paradas y distancia (sin from ni to: últimas 24 horas)
+GET {{baseUrl}}/api/vehicles/{{crearVehiculo.response.body.$.vehicle.id}}/trips
+Authorization: Bearer {{login.response.body.$.accessToken}}

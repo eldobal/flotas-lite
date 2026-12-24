@@ -50,6 +50,16 @@ docker compose up -d --wait db
 
 **Historial:** las posiciones de más de 30 días se borran cada noche. Para cambiar el plazo, edita `app.positions.retention` en `application.yml` (mínimo `P1D`).
 
+**Avisos** (apagados si no se configuran):
+
+| Variable | Para qué |
+|---|---|
+| `NOTIFY_EMAIL_TO` | Destinatarios del correo, separados por comas |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` | Servidor SMTP (en compose, por defecto Mailpit) |
+| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` | Para un SMTP real |
+
+En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre avisos iguales) y `app.alerts.no-signal-after` (5 min sin lecturas).
+
 ## Probarlo
 
 - **Tests:** `./mvnw verify` (necesita Docker, para la base de Testcontainers).
@@ -71,8 +81,10 @@ docker compose up -d --wait db
 | `POST /api/auth/logout` | Cerrar la sesión del refresh token | Público |
 | `GET/POST /api/vehicles` | Listar y crear vehículos (al crear, devuelve la clave GPS una vez) | JWT |
 | `GET/PUT/DELETE /api/vehicles/{id}` | Ver, editar y desactivar un vehículo | JWT |
-| `GET /api/vehicles/{id}/positions` | Historial de posiciones | JWT |
+| `GET /api/vehicles/{id}/positions` | Historial, del más nuevo al más antiguo (`from`, `to`, `limit`, `before`+`beforeId`) | JWT |
+| `GET /api/vehicles/{id}/trips` | Viajes, paradas y distancia (`from`, `to`; máximo 7 días) | JWT |
 | `POST /api/telemetry` | Recibir una posición del GPS (cabecera `X-Device-Key`) | Clave GPS |
+| `POST /api/telemetry/batch` | Recibir hasta 200 lecturas acumuladas | Clave GPS |
 | `GET/POST /api/geofences` | Listar y crear geocercas | JWT |
 | `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | JWT |
 | `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | JWT |
@@ -87,7 +99,8 @@ src/main/java/cl/baldovinos/flotas/
   vehicles/    vehículos y sus claves GPS
   telemetry/   recepción de posiciones e historial
   geofences/   polígonos en PostGIS y detección de entradas y salidas
-  alerts/      alertas de geocerca y velocidad, notificaciones
+  alerts/      alertas de geocerca, velocidad y sin señal
+  notifications/  correo de las alertas
   live/        envío en tiempo real por WebSocket
   simulator/   vehículos simulados del perfil demo
   config/      seguridad, WebSocket, Swagger
@@ -105,6 +118,11 @@ src/main/java/cl/baldovinos/flotas/
 7. [Tiempo real](docs/etapa-7.md)
 7b. [Renovar la sesión](docs/etapa-7b.md)
 8. [Demo y simulador](docs/etapa-8.md)
+9. [Historial por fechas y paginado](docs/etapa-9.md)
+10. [Lecturas por lote](docs/etapa-10.md)
+11. [Viajes, paradas y distancia](docs/etapa-11.md)
+12. [Alerta «sin señal»](docs/etapa-12.md)
+13. [Notificaciones por correo](docs/etapa-13.md)
 
 ## Integración continua
 

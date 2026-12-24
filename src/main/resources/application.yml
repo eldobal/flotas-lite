@@ -1,4 +1,12 @@
 spring:
+  mail:
+    # El servidor se define con SPRING_MAIL_HOST y SPRING_MAIL_PORT.
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   application:
     name: flotas-lite
   datasource:
@@ -25,6 +33,16 @@ app:
   positions:
     # Cada noche se borran para siempre las posiciones más antiguas que este plazo. Mínimo P1D.
     retention: P30D
+  alerts:
+    # Un vehículo activo sin lecturas durante este plazo genera una alerta NO_SIGNAL. Mínimo PT1M.
+    no-signal-after: PT5M
+  notifications:
+    # Máximo un aviso por vehículo y tipo en este plazo (solo el correo; el log no se frena).
+    cooldown: PT15M
+    email:
+      # Destinatarios separados por comas. Vacío = sin correo.
+      to: ${NOTIFY_EMAIL_TO:}
+      from: ${NOTIFY_EMAIL_FROM:flotas@localhost}
   simulator:
     # Solo tiene efecto con el perfil demo: mueve los vehículos SIM-00x cada tick-ms.
     enabled: true

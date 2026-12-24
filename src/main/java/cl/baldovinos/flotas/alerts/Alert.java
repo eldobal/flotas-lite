@@ -14,7 +14,7 @@ import java.time.Instant;
 @Table(name = "alerts")
 public class Alert {
 
-    public enum Type { GEOFENCE_ENTER, GEOFENCE_EXIT, OVERSPEED }
+    public enum Type { GEOFENCE_ENTER, GEOFENCE_EXIT, OVERSPEED, NO_SIGNAL }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

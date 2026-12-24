@@ -5,11 +5,15 @@ import cl.baldovinos.flotas.geofences.GeofenceService;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
 import cl.baldovinos.flotas.telemetry.OverspeedEvent;
 import cl.baldovinos.flotas.vehicles.VehicleService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +31,18 @@ public class AlertService {
     private final VehicleService vehicles;
     private final GeofenceService geofences;
     private final ApplicationEventPublisher events;
+    private final Duration sinSenalTras;
 
     AlertService(AlertRepository alerts, VehicleService vehicles, GeofenceService geofences,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, @Value("${app.alerts.no-signal-after}") Duration sinSenalTras) {
+        if (sinSenalTras.compareTo(Duration.ofMinutes(1)) < 0) {
+            throw new IllegalStateException("app.alerts.no-signal-after debe ser de al menos 1 minuto (PT1M)");
+        }
         this.alerts = alerts;
         this.vehicles = vehicles;
         this.geofences = geofences;
         this.events = events;
+        this.sinSenalTras = sinSenalTras;
     }
 
     @EventListener
@@ -61,6 +70,20 @@ public class AlertService {
         var message = String.format(CHILE, "%s va a %.1f km/h (límite %.1f)",
                 vehicles.get(e.vehicleId()).plate(), e.speedKmh(), e.limitKmh());
         save(new Alert(Alert.Type.OVERSPEED, e.vehicleId(), null, message, e.lat(), e.lng()));
+    }
+
+    // La primera revisión espera el mismo plazo: al arrancar, ningún GPS ha tenido tiempo de reportar.
+    @Scheduled(fixedDelayString = "PT1M", initialDelayString = "${app.alerts.no-signal-after}")
+    void revisarSenal() {
+        revisarSenal(Instant.now());
+    }
+
+    public void revisarSenal(Instant ahora) {
+        for (var v : alerts.findSilentVehicles(ahora.minus(sinSenalTras))) {
+            var minutos = Duration.between(v.getLastRecordedAt(), ahora).toMinutes();
+            save(new Alert(Alert.Type.NO_SIGNAL, v.getId(), null,
+                    v.getPlate() + " sin señal hace " + minutos + " min", v.getLastLat(), v.getLastLng()));
+        }
     }
 
     @Transactional(readOnly = true)

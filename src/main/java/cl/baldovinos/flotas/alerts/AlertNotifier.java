@@ -1,5 +1,15 @@
 package cl.baldovinos.flotas.alerts;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -7,15 +17,46 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 class AlertNotifier {
 
-    private final NotificationPort notifications;
+    private static final Logger log = LoggerFactory.getLogger(AlertNotifier.class);
 
-    AlertNotifier(NotificationPort notifications) {
-        this.notifications = notifications;
+    private final List<NotificationPort> canales;
+    private final Duration pausa;
+    // Una entrada por vehículo y tipo: el tamaño lo limita la flota.
+    private final Map<String, Instant> ultimos = new ConcurrentHashMap<>();
+
+    AlertNotifier(List<NotificationPort> canales, @Value("${app.notifications.cooldown}") Duration pausa) {
+        this.canales = canales;
+        this.pausa = pausa;
     }
 
-    // shortcut: se envía en el mismo hilo de la petición del GPS, pasarlo a @Async cuando el envío use la red.
+    @Async("avisos")
     @TransactionalEventListener
     public void onAlertCreated(AlertCreatedEvent event) {
-        notifications.send(event.alert());
+        var alerta = event.alert();
+        boolean frenado = !permitir(alerta);
+        for (var canal : canales) {
+            if (frenado && canal.limitado()) {
+                continue;
+            }
+            try {
+                canal.send(alerta);
+            } catch (RuntimeException e) {
+                // Un canal caído no debe dejar sin aviso a los demás.
+                log.warn("Falló el aviso por {}: {}", canal.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+    }
+
+    private boolean permitir(AlertResponse alerta) {
+        var ahora = Instant.now();
+        var permitido = new AtomicBoolean();
+        ultimos.compute(alerta.vehicleId() + ":" + alerta.type(), (clave, antes) -> {
+            if (antes != null && antes.plus(pausa).isAfter(ahora)) {
+                return antes;
+            }
+            permitido.set(true);
+            return ahora;
+        });
+        return permitido.get();
     }
 }

@@ -33,10 +33,26 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       # Clave del usuario demo. Solo se usa con el perfil demo.
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # Correo de alertas: solo se envía si NOTIFY_EMAIL_TO tiene destinatarios.
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-flotas@localhost}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+  # Buzón de pruebas: recibe los correos y no los envía a nadie. Se ven en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-data:

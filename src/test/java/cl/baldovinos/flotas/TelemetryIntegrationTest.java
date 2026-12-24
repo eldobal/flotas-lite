@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cl.baldovinos.flotas.alerts.AlertService;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent.Type;
 import cl.baldovinos.flotas.telemetry.PositionRecordedEvent;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +37,12 @@ class TelemetryIntegrationTest extends IntegrationTest {
 
     @Autowired
     TelemetryService telemetria;
+
+    @Autowired
+    AlertService alertas;
+
+    @Autowired
+    JdbcClient jdbc;
 
     private String token;
 
@@ -104,6 +112,104 @@ class TelemetryIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(conToken(get("/api/vehicles/" + detenido.id())))
                 .andExpect(jsonPath("$.lastPosition.speedKmh").value(10.0));
+    }
+
+    @Test
+    void elHistorialFiltraPorFechasYPaginaSinRepetirNiSaltar() throws Exception {
+        var vehiculo = crearVehiculo("TL-0009");
+        for (var hora : new String[] {T1, T2, T2, T2}) {
+            enviar(vehiculo.key(), posicion(hora, 10)).andExpect(status().isCreated());
+        }
+        var ruta = "/api/vehicles/" + vehiculo.id() + "/positions";
+
+        var ids = new java.util.ArrayList<Integer>();
+        var cursor = "";
+        for (int pagina = 0; pagina < 3; pagina++) {
+            var body = mvc.perform(conToken(get(ruta + "?limit=2" + cursor))).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> pagIds = JsonPath.read(body, "$[*].id");
+            if (pagIds.isEmpty()) {
+                break;
+            }
+            ids.addAll(pagIds);
+            cursor = "&before=" + JsonPath.read(body, "$[-1].recordedAt") + "&beforeId=" + pagIds.getLast();
+        }
+        assertThat(ids).hasSize(4).doesNotHaveDuplicates();
+
+        mvc.perform(conToken(get(ruta + "?from=" + T2))).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(conToken(get(ruta + "?to=" + T1))).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(conToken(get(ruta + "?from=" + T2 + "&to=" + T1))).andExpect(status().isBadRequest());
+        mvc.perform(conToken(get(ruta + "?beforeId=1"))).andExpect(status().isBadRequest());
+        mvc.perform(conToken(get(ruta + "?from=ayer"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unLoteSeGuardaEnOrdenYSiUnaLecturaFallaNoGuardaNada() throws Exception {
+        var vehiculo = crearVehiculo("TL-0010");
+        var ruta = "/api/vehicles/" + vehiculo.id();
+
+        enviarLote(vehiculo.key(), posicion(T2, 80), posicion(T1, 10))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saved").value(2));
+        mvc.perform(conToken(get(ruta))).andExpect(jsonPath("$.lastPosition.recordedAt").value(T2));
+        assertThat(events.stream(PositionRecordedEvent.class).count()).isEqualTo(2);
+
+        enviarLote(vehiculo.key(), posicion(T2, 10), "{\"lat\":95,\"lng\":0,\"speedKmh\":1,\"heading\":1}")
+                .andExpect(status().isBadRequest());
+        enviarLote(vehiculo.key(), "{\"lat\":0,\"lng\":0,\"speedKmh\":1,\"heading\":1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.recordedAtEnTodas").exists());
+        enviarLote(vehiculo.key()).andExpect(status().isBadRequest());
+        enviarLote("clave-ajena", posicion(T1, 1)).andExpect(status().isUnauthorized());
+        mvc.perform(conToken(get(ruta + "/positions"))).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    private ResultActions enviarLote(String clave, String... lecturas) throws Exception {
+        return mvc.perform(post("/api/telemetry/batch").header("X-Device-Key", clave)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"readings\":[" + String.join(",", lecturas) + "]}"));
+    }
+
+    @Test
+    void losViajesSeCalculanDesdeElHistorial() throws Exception {
+        var vehiculo = crearVehiculo("TL-0011");
+        enviar(vehiculo.key(), posicion(T1, 40)).andExpect(status().isCreated());
+        enviar(vehiculo.key(), posicion("2026-12-22T14:01:00Z", 50)).andExpect(status().isCreated());
+        var ruta = "/api/vehicles/" + vehiculo.id() + "/trips";
+
+        mvc.perform(conToken(get(ruta + "?from=" + T1 + "&to=" + T2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trips.length()").value(1))
+                .andExpect(jsonPath("$.trips[0].maxSpeedKmh").value(50.0));
+        mvc.perform(conToken(get(ruta + "?from=" + T2 + "&to=" + T1))).andExpect(status().isBadRequest());
+        mvc.perform(conToken(get(ruta + "?from=2026-12-01T00:00:00Z&to=" + T1))).andExpect(status().isBadRequest());
+        mvc.perform(conToken(get("/api/vehicles/999999/trips"))).andExpect(status().isNotFound());
+        mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cadaSilencioGeneraUnaSolaAlertaSinSenal() throws Exception {
+        var callado = crearVehiculo("TL-0012");
+        var nuevo = crearVehiculo("TL-0013");
+        enviar(callado.key(), posicion(Instant.now().minus(Duration.ofMinutes(10)).toString(), 10))
+                .andExpect(status().isCreated());
+
+        alertas.revisarSenal(Instant.now());
+        alertas.revisarSenal(Instant.now());
+        assertThat(sinSenal(callado)).isEqualTo(1);
+        assertThat(sinSenal(nuevo)).isZero(); // nunca envió nada
+
+        // Vuelve a reportar y vuelve a callar.
+        enviar(callado.key(), posicion(Instant.now().plusSeconds(1).toString(), 10)).andExpect(status().isCreated());
+        alertas.revisarSenal(Instant.now());
+        assertThat(sinSenal(callado)).isEqualTo(1);
+        alertas.revisarSenal(Instant.now().plus(Duration.ofMinutes(10)));
+        assertThat(sinSenal(callado)).isEqualTo(2);
+    }
+
+    private long sinSenal(Vehiculo v) {
+        return jdbc.sql("select count(*) from alerts where type = 'NO_SIGNAL' and vehicle_id = ?")
+                .param(v.id()).query(Long.class).single();
     }
 
     @Test

@@ -8,6 +8,10 @@ public final class TelemetryResponses {
     public record Saved(long id) {
     }
 
+    /** Respuesta del lote: cuántas lecturas se guardaron. */
+    public record SavedBatch(int saved) {
+    }
+
     /** Una lectura del historial. */
     public record PositionView(long id, double lat, double lng, double speedKmh, double heading, Instant recordedAt) {
 

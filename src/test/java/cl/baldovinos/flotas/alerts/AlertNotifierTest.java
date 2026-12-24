@@ -1,0 +1,54 @@
+package cl.baldovinos.flotas.alerts;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class AlertNotifierTest {
+
+    private final List<AlertResponse> limitado = new ArrayList<>();
+    private final List<AlertResponse> libre = new ArrayList<>();
+
+    private final NotificationPort log = new NotificationPort() {
+        public void send(AlertResponse alert) {
+            libre.add(alert);
+        }
+
+        public boolean limitado() {
+            return false;
+        }
+    };
+
+    private static AlertCreatedEvent alerta(long vehiculo, Alert.Type tipo) {
+        return new AlertCreatedEvent(
+                new AlertResponse(1L, tipo, vehiculo, null, "aviso", 0, 0, Instant.now(), null));
+    }
+
+    @Test
+    void elFrenoEsPorVehiculoYTipoYNoAfectaAlLog() {
+        var avisos = new AlertNotifier(List.of(limitado::add, log), Duration.ofMinutes(15));
+
+        avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+        avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+        avisos.onAlertCreated(alerta(1, Alert.Type.NO_SIGNAL));
+        avisos.onAlertCreated(alerta(2, Alert.Type.OVERSPEED));
+
+        assertThat(limitado).hasSize(3);
+        assertThat(libre).hasSize(4);
+    }
+
+    @Test
+    void unCanalQueFallaNoCortaLosDemas() {
+        NotificationPort roto = a -> {
+            throw new IllegalStateException("SMTP caído");
+        };
+
+        new AlertNotifier(List.of(roto, limitado::add), Duration.ZERO).onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+
+        assertThat(limitado).hasSize(1);
+    }
+}

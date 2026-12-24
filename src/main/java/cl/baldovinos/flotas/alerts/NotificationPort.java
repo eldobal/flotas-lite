@@ -4,4 +4,9 @@ package cl.baldovinos.flotas.alerts;
 public interface NotificationPort {
 
     void send(AlertResponse alert);
+
+    /** Si pasa por el freno de avisos repetidos. */
+    default boolean limitado() {
+        return true;
+    }
 }

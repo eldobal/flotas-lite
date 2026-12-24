@@ -43,7 +43,7 @@ Una fila en la base se puede deshacer. Una notificación enviada al teléfono, n
 
 **El bloqueo de la fila.** Si dos lecturas del mismo vehículo llegan a la vez, ambas podrían ver «antes iba lento» y crear dos alertas. `@Lock(PESSIMISTIC_WRITE)` en [VehicleRepository](../src/main/java/cl/baldovinos/flotas/vehicles/VehicleRepository.java) hace que la segunda espere a que termine la primera. Los demás vehículos no esperan.
 
-**Puerto y adaptador.** [NotificationPort](../src/main/java/cl/baldovinos/flotas/alerts/NotificationPort.java) dice *qué* se envía y [LoggingNotificationAdapter](../src/main/java/cl/baldovinos/flotas/alerts/LoggingNotificationAdapter.java) decide *cómo*: hoy, en la consola. Es como una clase abstracta `NotificationRepository` en Flutter con una implementación falsa. Para usar Firebase se reemplaza el adaptador y `AlertService` no cambia.
+**Puerto y adaptador.** [NotificationPort](../src/main/java/cl/baldovinos/flotas/alerts/NotificationPort.java) dice *qué* se envía y [LoggingNotificationAdapter](../src/main/java/cl/baldovinos/flotas/alerts/LoggingNotificationAdapter.java) decide *cómo*: hoy, en la consola. Es como una clase abstracta `NotificationRepository` en Flutter con una implementación falsa. En la [etapa 13](etapa-13.md) se sumó el correo como adaptador nuevo, sin cambiar `AlertService`.
 
 **Reconocer es idempotente.** Repetir la petición da el mismo resultado y conserva la hora original. Así, si a la app se le corta la red, puede reintentar sin miedo.
 
