@@ -89,6 +89,8 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | JWT |
 | `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | JWT |
 | `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | JWT |
+| `POST /api/alerts/acknowledge` | Marcar varias alertas como vistas (`{"ids": [...]}`, hasta 500) | JWT |
+| `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | JWT |
 | `/ws` (STOMP) | Temas `/topic/fleet` y `/topic/alerts`, solo lectura | JWT en CONNECT |
 
 ## Estructura

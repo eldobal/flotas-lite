@@ -14,6 +14,7 @@ import cl.baldovinos.flotas.alerts.AlertCreatedEvent;
 import cl.baldovinos.flotas.alerts.AlertResponse;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -39,6 +41,9 @@ class AlertIntegrationTest extends IntegrationTest {
 
     @Autowired
     PlatformTransactionManager transactions;
+
+    @Autowired
+    JdbcClient jdbc;
 
     private String token;
     private String clave;
@@ -89,9 +94,56 @@ class AlertIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$[0].message").value("AL-0001 va a 82,5 km/h (límite 60,0)"))
                 .andExpect(jsonPath("$[0].geofenceId").value(nullValue()));
 
+        // Vuelve a cruzar el límite de inmediato: dentro del plazo no genera otra alerta.
         lectura(FUERA, 50);
         lectura(FUERA, 70);
+        alertas("").andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void unExcesoDespuesDelPlazoVuelveAAvisar() throws Exception {
+        lectura(FUERA, 82);
+        jdbc.sql("update alerts set created_at = now() - interval '10 minutes' where type = 'OVERSPEED'").update();
+
+        lectura(FUERA, 50);
+        lectura(FUERA, 75);
         alertas("").andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void reconocerVariasDeUnaVezConservaLaHoraDeLasYaVistas() throws Exception {
+        crearGeocerca(true, true);
+        lectura(FUERA, 10);
+        lectura(DENTRO, 10);
+        lectura(FUERA, 10); // entra y sale: dos alertas
+        String body = alertas("?open=true").andExpect(jsonPath("$.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        int primera = JsonPath.read(body, "$[1].id");
+        int segunda = JsonPath.read(body, "$[0].id");
+
+        crear("/api/alerts/" + primera + "/acknowledge", "");
+        String hora = horaDe(primera);
+
+        mvc.perform(conToken(post("/api/alerts/acknowledge")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[%d,%d,999999]}".formatted(primera, segunda)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        alertas("?open=true").andExpect(jsonPath("$.length()").value(0));
+        assertThat(horaDe(primera)).isEqualTo(hora);
+    }
+
+    private String horaDe(int id) throws Exception {
+        String body = alertas("").andReturn().getResponse().getContentAsString();
+        List<String> horas = JsonPath.read(body, "$[?(@.id == " + id + ")].acknowledgedAt");
+        return horas.getFirst();
+    }
+
+    @Test
+    void reconocerVariasSinIdsDa400() throws Exception {
+        mvc.perform(conToken(post("/api/alerts/acknowledge")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[]}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

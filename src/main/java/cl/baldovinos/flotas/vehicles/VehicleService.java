@@ -49,6 +49,13 @@ public class VehicleService {
         find(id).deactivate(); // Hibernate guarda el cambio al cerrar la transacción.
     }
 
+    public VehicleResponse.Created regenerateKey(long id) {
+        var key = RandomKeys.generate();
+        var vehicle = find(id);
+        vehicle.changeDeviceKeyHash(RandomKeys.hash(key));
+        return new VehicleResponse.Created(VehicleResponse.from(vehicle), key);
+    }
+
     private Vehicle find(long id) {
         return vehicles.findById(id)
                 .orElseThrow(() -> new NotFoundException("No existe el vehículo " + id));

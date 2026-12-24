@@ -125,6 +125,40 @@ class VehicleIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.errors.limiteRazonable").exists());
     }
 
+    @Test
+    void regenerarLaClaveInvalidaLaAnteriorYSoloLaNuevaSirve() throws Exception {
+        var body = send(post("/api/vehicles"),
+                "{\"plate\":\"RK-0001\",\"name\":\"Prueba\",\"speedLimitKmh\":50}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String vieja = JsonPath.read(body, "$.deviceKey");
+        int id = JsonPath.read(body, "$.vehicle.id");
+        String lectura = """
+                {"lat":-33.45,"lng":-70.65,"speedKmh":10,"heading":0}
+                """;
+
+        var nueva = mvc.perform(conToken(post("/api/vehicles/" + id + "/device-key")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicle.id").value(id))
+                .andReturn().getResponse().getContentAsString();
+        String key = JsonPath.read(nueva, "$.deviceKey");
+        assertThat(key).isNotEqualTo(vieja);
+        assertThat(nueva).doesNotContain(vieja);
+
+        entityManager.flush(); // Hibernate envía el cambio al final; sin esto, JDBC leería el hash anterior.
+        var stored = jdbc.sql("SELECT device_key_hash FROM vehicles WHERE id = ?")
+                .param(id).query(String.class).single();
+        assertThat(stored).isEqualTo(RandomKeys.hash(key)).isNotEqualTo(RandomKeys.hash(vieja));
+
+        mvc.perform(post("/api/telemetry").header("X-Device-Key", vieja)
+                        .contentType(MediaType.APPLICATION_JSON).content(lectura))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/telemetry").header("X-Device-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(lectura))
+                .andExpect(status().isCreated());
+
+        mvc.perform(conToken(post("/api/vehicles/999999/device-key"))).andExpect(status().isNotFound());
+    }
+
     private int create(String plate) throws Exception {
         var body = send(post("/api/vehicles"),
                 "{\"plate\":\"%s\",\"name\":\"Prueba\",\"speedLimitKmh\":50}".formatted(plate))

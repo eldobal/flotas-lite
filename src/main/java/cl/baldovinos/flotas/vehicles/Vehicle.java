@@ -56,6 +56,11 @@ public class Vehicle {
         this.active = false;
     }
 
+    /** La clave anterior deja de servir: el GPS que la tenga queda rechazado. */
+    public void changeDeviceKeyHash(String deviceKeyHash) {
+        this.deviceKeyHash = deviceKeyHash;
+    }
+
     public Long getId() { return id; }
     public String getPlate() { return plate; }
     public String getName() { return name; }

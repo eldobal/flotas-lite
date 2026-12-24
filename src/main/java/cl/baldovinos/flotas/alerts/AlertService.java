@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AlertService {
 
     private static final Locale CHILE = Locale.forLanguageTag("es-CL");
+    private static final Duration PLAZO_ENTRE_EXCESOS = Duration.ofMinutes(5);
 
     private final AlertRepository alerts;
     private final VehicleService vehicles;
@@ -67,6 +68,11 @@ public class AlertService {
 
     @EventListener
     public void onOverspeed(OverspeedEvent e) {
+        // Un vehículo que oscila en torno a su límite cruza muchas veces: con un plazo, un solo aviso por tanda.
+        if (alerts.existsByVehicleIdAndTypeAndCreatedAtAfter(e.vehicleId(), Alert.Type.OVERSPEED,
+                Instant.now().minus(PLAZO_ENTRE_EXCESOS))) {
+            return;
+        }
         var message = String.format(CHILE, "%s va a %.1f km/h (límite %.1f)",
                 vehicles.get(e.vehicleId()).plate(), e.speedKmh(), e.limitKmh());
         save(new Alert(Alert.Type.OVERSPEED, e.vehicleId(), null, message, e.lat(), e.lng()));
@@ -99,6 +105,14 @@ public class AlertService {
         var alert = alerts.findById(id).orElseThrow(() -> new NotFoundException("No existe la alerta " + id));
         alert.acknowledge(); // Hibernate guarda el cambio al cerrar la transacción.
         return AlertResponse.from(alert);
+    }
+
+    /** Los ids que no existen se ignoran. Las ya reconocidas conservan su hora. */
+    public List<AlertResponse> acknowledgeAll(List<Long> ids) {
+        return alerts.findAllById(ids).stream()
+                .peek(Alert::acknowledge)
+                .map(AlertResponse::from)
+                .toList();
     }
 
     private void save(Alert alert) {

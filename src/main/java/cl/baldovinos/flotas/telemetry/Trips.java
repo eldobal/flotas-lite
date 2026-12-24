@@ -9,7 +9,7 @@ import java.util.List;
 public final class Trips {
 
     private static final double DETENIDO_KMH = 3;
-    private static final Duration PARADA = Duration.ofMinutes(5);
+    private static final Duration PARADA = Duration.ofMinutes(10);
     private static final Duration SILENCIO = Duration.ofMinutes(10);
 
     public record Point(Instant recordedAt, double lat, double lng, double speedKmh) {
