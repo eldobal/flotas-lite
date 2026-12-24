@@ -117,6 +117,14 @@ class VehicleIntegrationTest extends IntegrationTest {
                 """).andExpect(status().isConflict());
     }
 
+    @Test
+    void unLimiteDeVelocidadInfinitoDevuelve400() throws Exception {
+        send(post("/api/vehicles"),
+                "{\"plate\":\"INF-0001\",\"name\":\"Prueba\",\"speedLimitKmh\":1e999}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.limiteRazonable").exists());
+    }
+
     private int create(String plate) throws Exception {
         var body = send(post("/api/vehicles"),
                 "{\"plate\":\"%s\",\"name\":\"Prueba\",\"speedLimitKmh\":50}".formatted(plate))

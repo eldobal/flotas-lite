@@ -35,14 +35,16 @@ class StompAuthInterceptor implements ChannelInterceptor {
         if (accessor == null) {
             return message;
         }
-        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+        var comando = accessor.getCommand();
+        // STOMP es el alias de CONNECT: si no se revisara, una conexión "STOMP" entraría sin token.
+        if (StompCommand.CONNECT.equals(comando) || StompCommand.STOMP.equals(comando)) {
             var jwt = autenticar(accessor.getFirstNativeHeader("Authorization"));
             accessor.setUser(jwt::getSubject);
             sessions.venceEn(accessor.getSessionId(), jwt.getExpiresAt());
-        } else if (StompCommand.SEND.equals(accessor.getCommand())) {
+        } else if (StompCommand.SEND.equals(comando) || StompCommand.MESSAGE.equals(comando)) {
             throw new MessageDeliveryException("Los clientes solo escuchan: no pueden enviar mensajes");
-        } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand()) && accessor.getUser() == null) {
-            throw new MessageDeliveryException("Suscripción sin sesión autenticada");
+        } else if (!StompCommand.DISCONNECT.equals(comando) && accessor.getUser() == null) {
+            throw new MessageDeliveryException("Conexión sin sesión autenticada");
         }
         return message;
     }

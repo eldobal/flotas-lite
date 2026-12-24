@@ -18,20 +18,23 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwt;
     private final RefreshTokenService sesiones;
+    private final LoginLimiter limiter;
     // Hash de una clave que nadie usa: permite gastar el mismo tiempo cuando el correo no existe.
     private final String hashFalso;
 
     AuthService(UserRepository users, PasswordEncoder passwords, JwtEncoder jwtEncoder, JwtProperties jwt,
-            RefreshTokenService sesiones) {
+            RefreshTokenService sesiones, LoginLimiter limiter) {
         this.users = users;
         this.passwords = passwords;
         this.jwtEncoder = jwtEncoder;
         this.jwt = jwt;
         this.sesiones = sesiones;
+        this.limiter = limiter;
         this.hashFalso = passwords.encode("clave-que-nadie-usa");
     }
 
     public LoginResponse login(String email, String password) {
+        limiter.verificar(email);
         var user = users.findByEmailIgnoreCase(email.strip());
         boolean valida;
         if (user.isPresent()) {
@@ -41,8 +44,10 @@ public class AuthService {
             valida = false;
         }
         if (!valida) {
+            limiter.fallo(email);
             throw new InvalidCredentialsException();
         }
+        limiter.exito(email);
         var usuario = user.get();
         return respuesta(usuario, sesiones.crearSesion(usuario.getId()));
     }

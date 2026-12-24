@@ -22,6 +22,9 @@ app:
   demo:
     # Clave del usuario demo (solo perfil demo). Si no existe, el seeder falla al arrancar.
     password: ${DEMO_PASSWORD:}
+  positions:
+    # Cada noche se borran para siempre las posiciones más antiguas que este plazo. Mínimo P1D.
+    retention: P30D
   simulator:
     # Solo tiene efecto con el perfil demo: mueve los vehículos SIM-00x cada tick-ms.
     enabled: true

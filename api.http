@@ -5,8 +5,10 @@
 @baseUrl = http://localhost:8080
 @email = demo@flotas.dev
 @password = TU_CLAVE_DEMO
-# Clave GPS de SIM-001 en el perfil demo. Para un vehículo nuevo, pega la clave de la petición "crearVehiculo".
-@deviceKey = demo-sim-001
+# Clave GPS de SIM-001 en el perfil demo: se deriva de DEMO_PASSWORD. Para calcularla:
+# printf "demo-%s\n" "$(printf SIM-001 | openssl dgst -sha256 -hmac "$DEMO_PASSWORD" | awk '{print $NF}')"
+@deviceKey = TU_CLAVE_GPS_DEMO
+# Para un vehículo nuevo, usa la clave que devuelve la petición "crearVehiculo".
 
 ### 1. Iniciar sesión: guarda accessToken y refreshToken para las demás peticiones
 # @name login

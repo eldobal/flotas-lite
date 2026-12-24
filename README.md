@@ -48,10 +48,18 @@ docker compose up -d --wait db
 
 `run.sh` usa Java 21, crea un `JWT_SECRET` nuevo si no defines uno y una `DEMO_PASSWORD` para el usuario demo, que muestra al arrancar. Arranca con el perfil `demo`.
 
+**Historial:** las posiciones de más de 30 días se borran cada noche. Para cambiar el plazo, edita `app.positions.retention` en `application.yml` (mínimo `P1D`).
+
 ## Probarlo
 
 - **Tests:** `./mvnw verify` (necesita Docker, para la base de Testcontainers).
 - **Swagger:** `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `TU_CLAVE_DEMO`.
+- **Clave GPS de un vehículo demo** (para `POST /api/telemetry`, cabecera `X-Device-Key`): se calcula con la misma `DEMO_PASSWORD`:
+
+  ```bash
+  printf "demo-%s\n" "$(printf SIM-001 | openssl dgst -sha256 -hmac "$DEMO_PASSWORD" | awk '{print $NF}')"
+  ```
+
 - **Tiempo real:** `node tools/escuchar.mjs demo@flotas.dev TU_CLAVE_DEMO` muestra las posiciones y alertas en la terminal.
 
 ## Endpoints

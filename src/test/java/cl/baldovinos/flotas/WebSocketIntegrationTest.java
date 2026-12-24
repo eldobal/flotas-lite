@@ -15,7 +15,10 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
@@ -64,6 +67,37 @@ class WebSocketIntegrationTest extends IntegrationTest {
         var conTokenFalso = new StompHeaders();
         conTokenFalso.add("Authorization", "Bearer basura");
         assertNoConecta(conTokenFalso);
+    }
+
+    @Test
+    void unClienteSTOMPSinTokenNoEntraAunqueUseElAliasSTOMP() throws Exception {
+        var recibidos = new LinkedBlockingQueue<String>();
+        var sesion = new StandardWebSocketClient().execute(conRecepcion(recibidos), url()).get(5, TimeUnit.SECONDS);
+        sesion.sendMessage(new TextMessage("STOMP\naccept-version:1.2\nhost:localhost\n\n\0"));
+
+        assertThat(recibidos.poll(5, TimeUnit.SECONDS)).startsWith("ERROR");
+    }
+
+    @Test
+    void unClienteAutenticadoNoPuedeEnviarMensajesAlTema() throws Exception {
+        var recibidos = new LinkedBlockingQueue<String>();
+        var sesion = new StandardWebSocketClient().execute(conRecepcion(recibidos), url()).get(5, TimeUnit.SECONDS);
+        sesion.sendMessage(new TextMessage("CONNECT\naccept-version:1.2\nhost:localhost\nAuthorization:Bearer "
+                + loginToken() + "\n\n\0"));
+        assertThat(recibidos.poll(5, TimeUnit.SECONDS)).startsWith("CONNECTED");
+
+        sesion.sendMessage(new TextMessage("MESSAGE\ndestination:/topic/alerts\n\nFALSO\0"));
+
+        assertThat(recibidos.poll(5, TimeUnit.SECONDS)).startsWith("ERROR");
+    }
+
+    private static TextWebSocketHandler conRecepcion(LinkedBlockingQueue<String> recibidos) {
+        return new TextWebSocketHandler() {
+            @Override
+            protected void handleTextMessage(WebSocketSession sesion, TextMessage mensaje) {
+                recibidos.add(mensaje.getPayload());
+            }
+        };
     }
 
     private void assertNoConecta(StompHeaders cabeceras) {

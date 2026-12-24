@@ -47,7 +47,8 @@ public class RefreshTokenService {
     /** Cierra la sesión de ese token. Un token desconocido no es un error: el resultado es el mismo. */
     @Transactional
     public void cerrarSesion(String token) {
-        tokens.findByTokenHash(RandomKeys.hash(token)).ifPresent(t -> tokens.deleteByFamilyId(t.getFamilyId()));
+        // Con el mismo bloqueo que renovar: si una renovación está en curso, este cierre espera y borra también su token nuevo.
+        tokens.findForUpdate(RandomKeys.hash(token)).ifPresent(t -> tokens.deleteByFamilyId(t.getFamilyId()));
     }
 
     // Cada noche, borra los tokens vencidos.

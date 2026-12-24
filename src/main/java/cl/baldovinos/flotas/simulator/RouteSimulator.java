@@ -15,14 +15,18 @@ import org.springframework.stereotype.Component;
 @Profile("demo")
 class RouteSimulator {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RouteSimulator.class);
+
     private final TelemetryService telemetry;
+    private final String clave;
     private final boolean enabled;
     private final double segundosPorTick;
     private final List<Simulado> vehiculos;
 
     RouteSimulator(TelemetryService telemetry, @Value("${app.simulator.enabled:true}") boolean enabled,
-            @Value("${app.simulator.tick-ms:2000}") long tickMs) {
+            @Value("${app.simulator.tick-ms:2000}") long tickMs, @Value("${app.demo.password:}") String clave) {
         this.telemetry = telemetry;
+        this.clave = clave;
         this.enabled = enabled;
         this.segundosPorTick = tickMs / 1000.0;
         this.vehiculos = Routes.todas().stream()
@@ -41,10 +45,12 @@ class RouteSimulator {
         for (var s : vehiculos) {
             var lectura = s.vehiculo().avanzar(segundosPorTick);
             try {
-                telemetry.ingest(DemoDataSeeder.claveDe(s.placa()), new TelemetryRequest(lectura.lat(),
+                telemetry.ingest(DemoKeys.claveDe(clave, s.placa()), new TelemetryRequest(lectura.lat(),
                         lectura.lng(), lectura.speedKmh(), lectura.heading(), null));
             } catch (InvalidDeviceKeyException e) {
-                // Todavía no existe el vehículo: el reloj puede arrancar antes que el seeder. Se reintenta en el próximo tick.
+                // Puede ser que el seeder aún no haya creado el vehículo; si la clave sigue mal, el aviso se repite.
+                log.warn("Simulador: el vehículo {} rechazó su clave (¿DEMO_PASSWORD cambió sin reiniciar la base?)",
+                        s.placa());
             }
         }
     }

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Spring escribe la implementación: basta con declarar la interfaz. */
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
@@ -16,6 +17,12 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     List<Vehicle> findAllByOrderByPlate();
 
     boolean existsByPlate(String plate);
+
+    // Solo la clave: no toca la última posición, así que puede correr mientras el simulador escribe.
+    @Transactional
+    @Modifying
+    @Query("update Vehicle v set v.deviceKeyHash = :hash where v.plate = :plate")
+    int updateDeviceKeyHash(@Param("plate") String plate, @Param("hash") String hash);
 
     // Bloquea la fila hasta el final de la transacción: las lecturas de un mismo vehículo pasan de a una,
     // y cada una ve la velocidad y las zonas que dejó la anterior.

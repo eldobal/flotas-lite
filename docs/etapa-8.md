@@ -22,7 +22,7 @@ En Swagger, `GET /api/alerts` muestra lo mismo que llega por el WebSocket.
 
 **Semilla fija en los tests.** Con `new Random(42)`, la velocidad simulada es siempre la misma en la prueba. Sin semilla, un test podría fallar a veces y no otras, y no sabrías por qué.
 
-La clave del usuario demo no está en el código: sale de `DEMO_PASSWORD`. En cambio, los vehículos `SIM-00x` usan claves GPS fijas (`demo-sim-001`, etc.), para que el simulador pueda enviar sin esperar la clave real. Son públicas, y solo existen en el perfil `demo`. Una clave real se muestra una vez y nunca se guarda en claro.
+Las claves de los vehículos `SIM-00x` se derivan de `DEMO_PASSWORD` con HMAC-SHA256 sobre la placa. Así no hay ninguna clave escrita en el código, y el simulador y el seeder usan la misma función (`DemoKeys`). Una clave real se muestra una vez y nunca se guarda en claro.
 
 **El seeder es idempotente.** [DemoDataSeeder](../src/main/java/cl/baldovinos/flotas/simulator/DemoDataSeeder.java) crea usuario, geocercas y vehículos solo si faltan. Reiniciar la app no duplica nada. La prueba `elSeederCreaLosDatosUnaSolaVezAunqueSeCorraDeNuevo` lo comprueba.
 

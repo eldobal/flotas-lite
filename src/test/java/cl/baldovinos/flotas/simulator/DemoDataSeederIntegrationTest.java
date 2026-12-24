@@ -39,6 +39,17 @@ class DemoDataSeederIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void elSeederReescribeLaClaveDeUnVehiculoQueYaExiste() {
+        jdbc.sql("update vehicles set device_key_hash = repeat('0', 64) where plate = 'SIM-001'").update();
+
+        seeder.run(null);
+
+        assertThat(jdbc.sql("select device_key_hash from vehicles where plate = 'SIM-001'").query(String.class).single())
+                .isEqualTo(cl.baldovinos.flotas.common.RandomKeys.hash(
+                        DemoKeys.claveDe("clave-de-prueba-123", "SIM-001")));
+    }
+
+    @Test
     void unTickGuardaUnaPosicionPorVehiculoSimulado() {
         simulador.tick();
 

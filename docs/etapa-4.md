@@ -23,7 +23,7 @@ Responde **201** con el `id` de la lectura. Si omites `recordedAt`, el servidor 
 
 1. **[TelemetryController](src/main/java/cl/baldovinos/flotas/telemetry/TelemetryController.java)** recibe la clave en la cabecera `X-Device-Key` y valida el cuerpo con `@Valid`.
 2. **[TelemetryService](src/main/java/cl/baldovinos/flotas/telemetry/TelemetryService.java)** hashea la clave con SHA-256 y busca el vehículo activo con ese hash. Si no lo encuentra, lanza `InvalidDeviceKeyException` y la API responde 401.
-3. Guarda una fila nueva en `positions`. El historial nunca se edita.
+3. Guarda una fila nueva en `positions`. El historial nunca se edita, pero caduca: ver «El historial dura 30 días».
 4. Actualiza la última posición con una sola sentencia SQL, en **[VehicleRepository](src/main/java/cl/baldovinos/flotas/vehicles/VehicleRepository.java)**: solo cambia si la lectura es más reciente que la guardada.
 5. Publica `PositionRecordedEvent`. Nadie lo escucha todavía: las geocercas y alertas lo usarán en las etapas 5 y 6.
 
@@ -38,6 +38,8 @@ Todo ocurre en una transacción: si algo falla, no queda ni la lectura ni el eve
 **`@DynamicUpdate` en `Vehicle`.** Sin él, Hibernate reescribe todas las columnas al guardar un vehículo, incluida la última posición. Si se editaba el vehículo mientras llegaba un GPS, el cambio viejo podía ganar. Ahora solo se escriben las columnas modificadas.
 
 **La clave nunca se compara en texto plano.** El servidor guarda solo su hash y lo busca por él, igual que en la etapa 2.
+
+**El historial dura 30 días.** Cada noche a las 04:15 (hora del servidor), `borrarAntiguas` elimina para siempre las posiciones más antiguas que `app.positions.retention`. Sin ese límite, tres vehículos suman unas 130.000 filas al día. La última posición no se pierde, porque vive en `vehicles`. Con un plazo menor a un día la app no arranca: un `0` por error borraría todo.
 
 **Los errores no revelan demasiado.** Clave inexistente y vehículo inactivo responden lo mismo. Así nadie puede descubrir qué vehículos existen probando claves.
 

@@ -43,14 +43,6 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.clave = clave;
     }
 
-    /**
-     * Clave GPS fija de los vehículos simulados. Solo existe en el perfil demo: la clave de un vehículo real
-     * se muestra una vez y nunca se guarda en claro.
-     */
-    public static String claveDe(String placa) {
-        return "demo-" + placa.toLowerCase(Locale.ROOT);
-    }
-
     @Override
     public void run(ApplicationArguments args) {
         if (users.findByEmailIgnoreCase(EMAIL).isEmpty()) {
@@ -66,9 +58,10 @@ public class DemoDataSeeder implements ApplicationRunner {
             }
         }
         for (var ruta : Routes.todas()) {
-            if (!vehicles.existsByPlate(ruta.placa())) {
-                vehicles.save(new Vehicle(ruta.placa(), ruta.nombre(), ruta.limiteKmh(),
-                        RandomKeys.hash(claveDe(ruta.placa()))));
+            // Reescribe la clave en cada arranque: así sigue a DEMO_PASSWORD aunque cambie.
+            var hash = RandomKeys.hash(DemoKeys.claveDe(clave, ruta.placa()));
+            if (vehicles.updateDeviceKeyHash(ruta.placa(), hash) == 0) {
+                vehicles.save(new Vehicle(ruta.placa(), ruta.nombre(), ruta.limiteKmh(), hash));
             }
         }
     }

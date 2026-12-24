@@ -10,7 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent.Type;
 import cl.baldovinos.flotas.telemetry.PositionRecordedEvent;
+import cl.baldovinos.flotas.telemetry.TelemetryService;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,9 @@ class TelemetryIntegrationTest extends IntegrationTest {
 
     @Autowired
     ApplicationEvents events;
+
+    @Autowired
+    TelemetryService telemetria;
 
     private String token;
 
@@ -78,6 +83,27 @@ class TelemetryIntegrationTest extends IntegrationTest {
         mvc.perform(conToken(get("/api/vehicles/" + vehiculo.id() + "/positions")))
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].recordedAt").value(T2));
+    }
+
+    @Test
+    void laRetencionBorraSoloLoAntiguoYConservaLaUltimaPosicion() throws Exception {
+        var hace31 = posicion(Instant.now().minus(Duration.ofDays(31)).toString(), 10);
+        var hace29 = posicion(Instant.now().minus(Duration.ofDays(29)).toString(), 20);
+        var activo = crearVehiculo("TL-0031");
+        var detenido = crearVehiculo("TL-0032");
+        enviar(activo.key(), hace31).andExpect(status().isCreated());
+        enviar(activo.key(), hace29).andExpect(status().isCreated());
+        enviar(detenido.key(), hace31).andExpect(status().isCreated());
+
+        telemetria.borrarAntiguas();
+
+        mvc.perform(conToken(get("/api/vehicles/" + activo.id() + "/positions")))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].speedKmh").value(20.0));
+        mvc.perform(conToken(get("/api/vehicles/" + detenido.id() + "/positions")))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(conToken(get("/api/vehicles/" + detenido.id())))
+                .andExpect(jsonPath("$.lastPosition.speedKmh").value(10.0));
     }
 
     @Test
@@ -135,6 +161,19 @@ class TelemetryIntegrationTest extends IntegrationTest {
         enviar(vehiculo.key(), en(-33.45, T2)).andExpect(status().isCreated());
 
         assertThat(cruces()).containsExactly(Type.ENTER);
+    }
+
+    @Test
+    void velocidadInfinitaYFechaDe1970DevuelvenBadRequest() throws Exception {
+        var vehiculo = crearVehiculo("TL-0009");
+
+        enviar(vehiculo.key(), """
+                {"lat":-33.44,"lng":-70.65,"speedKmh":1e999,"heading":180}
+                """).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.speedKmhRazonable").exists());
+        enviar(vehiculo.key(), posicion("1970-01-01T00:00:00Z", 10))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.recordedAtRazonable").exists());
     }
 
     private List<Type> cruces() {

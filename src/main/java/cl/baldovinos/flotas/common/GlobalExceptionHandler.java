@@ -2,6 +2,7 @@ package cl.baldovinos.flotas.common;
 
 import cl.baldovinos.flotas.auth.InvalidCredentialsException;
 import cl.baldovinos.flotas.auth.InvalidRefreshTokenException;
+import cl.baldovinos.flotas.auth.TooManyLoginAttemptsException;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +22,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  */
 @RestControllerAdvice
 class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail notFound(NotFoundException e) {
@@ -47,6 +50,18 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Geocerca no válida");
         problem.setProperty("errors", Map.of("area", e.getMessage()));
         return problem;
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    ProblemDetail tooManyAttempts(TooManyLoginAttemptsException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+    }
+
+    // Un fallo inesperado responde 500 con un mensaje genérico. Antes, el error caía en /error y salía como 401.
+    @ExceptionHandler(Exception.class)
+    ProblemDetail inesperado(Exception e) {
+        log.error("Error no controlado", e);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
     }
 
     @ExceptionHandler(InvalidRefreshTokenException.class)
