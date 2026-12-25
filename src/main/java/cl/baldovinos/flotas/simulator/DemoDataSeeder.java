@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.simulator;
 
+import cl.baldovinos.flotas.auth.Role;
 import cl.baldovinos.flotas.auth.User;
 import cl.baldovinos.flotas.auth.UserRepository;
 import cl.baldovinos.flotas.common.RandomKeys;
@@ -50,7 +51,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             if (clave.isBlank()) {
                 throw new IllegalStateException("Define DEMO_PASSWORD para el perfil demo");
             }
-            users.save(new User(EMAIL, passwords.encode(clave), "Demo"));
+            users.save(new User(EMAIL, passwords.encode(clave), "Demo", Role.ADMIN));
         }
         for (var nombre : GEOCERCAS) {
             if (geofences.list().stream().noneMatch(g -> g.name().equals(nombre))) {

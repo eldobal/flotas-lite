@@ -39,6 +39,8 @@ docker compose up -d --build
 
 La API queda en `http://localhost:8080`. Para cargar los vehículos simulados y el usuario demo, agrega `SPRING_PROFILES_ACTIVE=demo` y `DEMO_PASSWORD`.
 
+**Primer administrador:** sin el perfil `demo`, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` (12 caracteres o más) en el primer arranque. La cuenta se crea solo si no hay ningún administrador; después puedes quitar ambas variables. El usuario demo también es administrador.
+
 **Base en Docker y app desde Maven** (para desarrollar con recarga manual):
 
 ```bash

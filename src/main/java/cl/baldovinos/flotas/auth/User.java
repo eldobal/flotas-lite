@@ -1,6 +1,8 @@
 package cl.baldovinos.flotas.auth;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -19,20 +21,24 @@ public class User {
     private String email;
     private String passwordHash;
     private String name;
+    @Enumerated(EnumType.STRING)
+    private Role role;
     private Instant createdAt = Instant.now();
 
     protected User() {
         // JPA necesita un constructor vacío.
     }
 
-    public User(String email, String passwordHash, String name) {
+    public User(String email, String passwordHash, String name, Role role) {
         this.email = email;
         this.passwordHash = passwordHash;
         this.name = name;
+        this.role = role;
     }
 
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
     public String getName() { return name; }
+    public Role getRole() { return role; }
 }

@@ -3,6 +3,7 @@ package cl.baldovinos.flotas;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cl.baldovinos.flotas.auth.Role;
 import cl.baldovinos.flotas.auth.User;
 import cl.baldovinos.flotas.auth.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -46,7 +47,7 @@ public abstract class IntegrationTest {
 
     protected void crearUsuario() {
         if (users.findByEmailIgnoreCase(EMAIL).isEmpty()) {
-            users.save(new User(EMAIL, encoder.encode(PASSWORD), "Tester"));
+            users.save(new User(EMAIL, encoder.encode(PASSWORD), "Tester", Role.ADMIN));
         }
     }
 

@@ -31,6 +31,9 @@ services:
       DB_PASSWORD: flotas
       # Obligatorio: sin él, compose no arranca. Mínimo 32 caracteres.
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET con al menos 32 caracteres}
+      # Primer administrador: solo se crea si no existe ninguno.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       # Usa "demo" para cargar los vehículos simulados; déjalo vacío en otros casos.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       # Clave del usuario demo. Solo se usa con el perfil demo.

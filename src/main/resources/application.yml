@@ -45,6 +45,10 @@ app:
     secret: ${JWT_SECRET:}
     ttl: PT1H
     refresh-ttl: P30D
+  admin:
+    # Primer administrador: se crea al arrancar solo si no existe ninguno. Clave de 12 caracteres o más.
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   demo:
     # Clave del usuario demo (solo perfil demo). Si no existe, el seeder falla al arrancar.
     password: ${DEMO_PASSWORD:}

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cl.baldovinos.flotas.auth.Role;
 import cl.baldovinos.flotas.auth.User;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -86,7 +87,7 @@ class AuthIntegrationTest extends IntegrationTest {
     void tras5FallosElCorreoSeBloqueaYNiLaClaveCorrectaEntra() throws Exception {
         // Correo propio del test: el contador de intentos vive mientras corre la aplicación de pruebas.
         var correo = "bloqueo-" + java.util.UUID.randomUUID() + "@flotas.dev";
-        users.save(new User(correo, encoder.encode(PASSWORD), "Bloqueo"));
+        users.save(new User(correo, encoder.encode(PASSWORD), "Bloqueo", Role.ADMIN));
         for (int i = 0; i < 5; i++) {
             login(correo, "mala").andExpect(status().isUnauthorized());
         }

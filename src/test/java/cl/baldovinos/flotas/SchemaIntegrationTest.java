@@ -8,6 +8,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -63,6 +64,37 @@ class SchemaIntegrationTest extends IntegrationTest {
         assertThat(jdbc.sql("SELECT id FROM positions WHERE vehicle_id IN (?, ?)").param(a).param(b)
                 .query(Long.class).list()).containsExactlyInAnyOrder(primera, otraHora, otroVehiculo);
         assertThatThrownBy(() -> posicion(a, "2026-12-22T14:00:00Z")).isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void laMigracionV8DejaComoAdministradoresALosUsuariosQueYaExistian() {
+        // Vuelve al esquema anterior a V8. PostgreSQL lo deshace al terminar el test.
+        jdbc.sql("ALTER TABLE users DROP COLUMN role, DROP COLUMN vehicle_id, DROP COLUMN active, "
+                + "DROP COLUMN token_version").update();
+        jdbc.sql("ALTER TABLE refresh_tokens DROP COLUMN token_version").update();
+        jdbc.sql("DROP INDEX ix_alerts_vehicle").update();
+        jdbc.sql("INSERT INTO users (email, password_hash, name) VALUES ('antes@flotas.dev', 'x', 'Antes')").update();
+
+        ScriptUtils.executeSqlScript(DataSourceUtils.getConnection(dataSource),
+                new ClassPathResource("db/migration/V8__roles.sql"));
+
+        assertThat(jdbc.sql("SELECT role FROM users WHERE email = 'antes@flotas.dev' AND active")
+                .query(String.class).single()).isEqualTo("ADMIN");
+        // Desde ahora el rol es obligatorio: nadie queda como administrador por omisión.
+        assertThatThrownBy(() -> jdbc.sql(
+                "INSERT INTO users (email, password_hash, name) VALUES ('nuevo@flotas.dev', 'x', 'Nuevo')").update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void unAdministradorNoPuedeTenerVehiculoAsignado() {
+        long id = vehiculo("SQ-0003", "c");
+        var insertar = "INSERT INTO users (email, password_hash, name, role, vehicle_id) VALUES (?, 'x', 'X', ?, ?)";
+
+        jdbc.sql(insertar).param("conductor@flotas.dev").param("DRIVER").param(id).update();
+
+        assertThatThrownBy(() -> jdbc.sql(insertar).param("jefe@flotas.dev").param("ADMIN").param(id).update())
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private long vehiculo(String placa, String letra) {
