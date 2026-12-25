@@ -81,19 +81,21 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `POST /api/auth/login` | Iniciar sesión: entrega access token y refresh token | Público |
 | `POST /api/auth/refresh` | Cambiar un refresh token por un par nuevo | Público |
 | `POST /api/auth/logout` | Cerrar la sesión del refresh token | Público |
-| `GET/POST /api/vehicles` | Listar y crear vehículos (al crear, devuelve la clave GPS una vez) | JWT |
-| `GET/PUT/DELETE /api/vehicles/{id}` | Ver, editar y desactivar un vehículo | JWT |
-| `GET /api/vehicles/{id}/positions` | Historial, del más nuevo al más antiguo (`from`, `to`, `limit`, `before`+`beforeId`) | JWT |
-| `GET /api/vehicles/{id}/trips` | Viajes, paradas y distancia (`from`, `to`; máximo 7 días) | JWT |
+| `GET/POST /api/vehicles` | Listar y crear vehículos (al crear, devuelve la clave GPS una vez) | Admin; el conductor lista solo el suyo |
+| `GET/PUT/DELETE /api/vehicles/{id}` | Ver, editar y desactivar un vehículo | Admin; el conductor solo ve el suyo |
+| `GET /api/vehicles/{id}/positions` | Historial, del más nuevo al más antiguo (`from`, `to`, `limit`, `before`+`beforeId`) | Admin; conductor, solo su vehículo |
+| `GET /api/vehicles/{id}/trips` | Viajes, paradas y distancia (`from`, `to`; máximo 7 días) | Admin; conductor, solo su vehículo |
 | `POST /api/telemetry` | Recibir una posición del GPS (cabecera `X-Device-Key`) | Clave GPS |
 | `POST /api/telemetry/batch` | Recibir hasta 200 lecturas acumuladas | Clave GPS |
-| `GET/POST /api/geofences` | Listar y crear geocercas | JWT |
-| `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | JWT |
-| `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | JWT |
-| `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | JWT |
-| `POST /api/alerts/acknowledge` | Marcar varias alertas como vistas (`{"ids": [...]}`, hasta 500) | JWT |
-| `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | JWT |
+| `GET/POST /api/geofences` | Listar y crear geocercas | Admin |
+| `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | Admin |
+| `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | Admin; conductor, solo su vehículo |
+| `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | Admin |
+| `POST /api/alerts/acknowledge` | Marcar varias alertas como vistas (`{"ids": [...]}`, hasta 500) | Admin |
+| `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | Admin |
 | `/ws` (STOMP) | Temas `/topic/fleet` y `/topic/alerts`, solo lectura | JWT en CONNECT |
+
+Hay dos roles: administrador (`ADMIN`) y conductor (`DRIVER`). Sin permiso, la API responde 403. Una ruta nueva es solo del administrador hasta que se abra en `SecurityConfig`.
 
 **Salud y métricas:** en otro puerto, `http://localhost:8081/actuator/health` y `/actuator/prometheus`. No llevan autenticación: ese puerto no se publica en internet. Para guardar el historial y graficarlo con Prometheus en `http://localhost:9090`: `docker compose --profile metrics up -d --build`. Detalle en la [etapa 14](docs/etapa-14.md).
 

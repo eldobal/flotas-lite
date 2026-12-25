@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.vehicles;
 
+import cl.baldovinos.flotas.auth.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -7,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,10 +38,10 @@ class VehicleController {
         return ResponseEntity.created(URI.create("/api/vehicles/" + created.vehicle().id())).body(created);
     }
 
-    @Operation(summary = "Lista los vehículos", description = "Incluye la última posición conocida de cada uno.")
+    @Operation(summary = "Lista los vehículos", description = "Incluye la última posición conocida de cada uno. Un conductor recibe solo el suyo.")
     @GetMapping
-    List<VehicleResponse> list() {
-        return service.list();
+    List<VehicleResponse> list(@AuthenticationPrincipal CurrentUser usuario) {
+        return service.list(usuario);
     }
 
     @Operation(summary = "Obtiene un vehículo")

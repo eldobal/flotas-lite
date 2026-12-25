@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.alerts;
 
+import cl.baldovinos.flotas.auth.CurrentUser;
 import cl.baldovinos.flotas.common.NotFoundException;
 import cl.baldovinos.flotas.geofences.GeofenceService;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent;
@@ -93,8 +94,12 @@ public class AlertService {
     }
 
     @Transactional(readOnly = true)
-    public List<AlertResponse> list(boolean onlyOpen, int limit) {
+    public List<AlertResponse> list(CurrentUser usuario, boolean onlyOpen, int limit) {
         var page = PageRequest.of(0, limit);
+        if (!usuario.isAdmin()) {
+            return usuario.vehicleId() == null ? List.of()
+                    : alerts.findByVehicle(usuario.vehicleId(), onlyOpen, page).stream().map(AlertResponse::from).toList();
+        }
         var found = onlyOpen
                 ? alerts.findByAcknowledgedAtIsNullOrderByCreatedAtDescIdDesc(page)
                 : alerts.findAllByOrderByCreatedAtDescIdDesc(page);

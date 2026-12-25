@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.vehicles;
 
+import cl.baldovinos.flotas.auth.CurrentUser;
 import cl.baldovinos.flotas.common.ConflictException;
 import cl.baldovinos.flotas.common.NotFoundException;
 import cl.baldovinos.flotas.common.RandomKeys;
@@ -29,7 +30,10 @@ public class VehicleService {
     }
 
     @Transactional(readOnly = true)
-    public List<VehicleResponse> list() {
+    public List<VehicleResponse> list(CurrentUser usuario) {
+        if (!usuario.isAdmin()) {
+            return usuario.vehicleId() == null ? List.of() : List.of(get(usuario.vehicleId()));
+        }
         return vehicles.findAllByOrderByPlate().stream().map(VehicleResponse::from).toList();
     }
 

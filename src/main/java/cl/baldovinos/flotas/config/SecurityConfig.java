@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.config;
 
+import cl.baldovinos.flotas.auth.CurrentUser;
 import cl.baldovinos.flotas.auth.CurrentUsers;
 import cl.baldovinos.flotas.auth.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -53,7 +55,15 @@ class SecurityConfig {
                         .requestMatchers("/ws", "/error", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         // Solo existen en el puerto de administración (management.server.port).
                         .requestMatchers("/actuator/**").permitAll()
-                        .anyRequest().authenticated())
+                        // Lo único que puede hacer un conductor. Las listas las filtra el servicio.
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles", "/api/alerts").hasAnyRole("ADMIN", "DRIVER")
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/{id}", "/api/vehicles/{id}/positions",
+                                "/api/vehicles/{id}/trips")
+                        .access((auth, contexto) -> new AuthorizationDecision(
+                                auth.get().getPrincipal() instanceof CurrentUser usuario
+                                        && usuario.puedeVer(contexto.getVariables().get("id"))))
+                        // Cerrado por defecto: una ruta nueva es solo del administrador hasta que se agregue arriba.
+                        .anyRequest().hasRole("ADMIN"))
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                             var usuario = currentUsers.from(jwt);

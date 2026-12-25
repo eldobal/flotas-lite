@@ -14,6 +14,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     List<Alert> findByAcknowledgedAtIsNullOrderByCreatedAtDescIdDesc(Pageable pageable);
 
+    @Query("""
+            select a from Alert a
+             where a.vehicleId = :vehicleId and (:onlyOpen = false or a.acknowledgedAt is null)
+             order by a.createdAt desc, a.id desc
+            """)
+    List<Alert> findByVehicle(@Param("vehicleId") long vehicleId, @Param("onlyOpen") boolean onlyOpen, Pageable pageable);
+
     boolean existsByVehicleIdAndTypeAndCreatedAtAfter(long vehicleId, Alert.Type type, Instant desde);
 
     // Activos, callados desde antes del límite y sin aviso posterior a su última lectura.
