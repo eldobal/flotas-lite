@@ -26,7 +26,7 @@ Las claves de los vehículos `SIM-00x` se derivan de `DEMO_PASSWORD` con HMAC-SH
 
 **El seeder es idempotente.** [DemoDataSeeder](../src/main/java/cl/baldovinos/flotas/simulator/DemoDataSeeder.java) crea usuario, geocercas y vehículos solo si faltan. Reiniciar la app no duplica nada. La prueba `elSeederCreaLosDatosUnaSolaVezAunqueSeCorraDeNuevo` lo comprueba.
 
-**Un atajo conocido.** Al terminar el trazado, el vehículo vuelve al inicio de un salto. Un vehículo real daría la vuelta. Para la demo basta.
+**Ida y vuelta.** Al terminar el trazado, el vehículo vuelve por el mismo camino. Si saltara al inicio, ese salto se sumaría a los kilómetros de sus viajes. Queda un atajo conocido: al reiniciar la API, todos parten de nuevo desde el inicio de su ruta.
 
 ## Para practicar
 

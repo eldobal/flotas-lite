@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Lógica pura: sin Spring ni base de datos. La semilla fija hace que la prueba siempre dé lo mismo. */
@@ -37,6 +38,32 @@ class SimulatedVehicleTest {
             assertThat(lectura.lng()).isBetween(0.0, 0.01);
             assertThat(lectura.lat()).isCloseTo(0, within(0.0001));
         }
+    }
+
+    @Test
+    void nuncaAvanzaMasDeLoQueDiceSuVelocidad() {
+        for (var ruta : Routes.todas()) {
+            var vehiculo = new SimulatedVehicle(ruta, new Random(7));
+            var antes = vehiculo.avanzar(2);
+
+            // Dos horas: cada ruta se recorre varias veces, ida y vuelta.
+            for (int i = 0; i < 3_600; i++) {
+                var ahora = vehiculo.avanzar(2);
+                double metros = SimulatedVehicle.distancia(new double[] {antes.lat(), antes.lng()},
+                        new double[] {ahora.lat(), ahora.lng()});
+                assertThat(metros).as(ruta.placa()).isLessThan(ahora.speedKmh() / 3.6 * 2 * 1.01);
+                antes = ahora;
+            }
+        }
+    }
+
+    @Test
+    void deVueltaElRumboEsElContrario() {
+        var vehiculo = new SimulatedVehicle(CAMION, new Random(7));
+
+        // La ruta mide unos 1,1 km y va hacia el este: en 10 minutos alcanza a ir y a volver.
+        assertThat(IntStream.range(0, 300).mapToLong(i -> Math.round(vehiculo.avanzar(2).heading())))
+                .contains(90L, 270L);
     }
 
     @Test

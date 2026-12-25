@@ -29,7 +29,7 @@ class AuthController {
         return auth.login(request.email(), request.password());
     }
 
-    @Operation(summary = "Renueva la sesión", description = "Entrega un par nuevo de tokens. El refresh token usado deja de servir.")
+    @Operation(summary = "Renueva la sesión", description = "Entrega un par nuevo de tokens. El refresh token usado deja de servir a los 30 segundos, por si la respuesta se pierde y hay que reintentar.")
     @PostMapping("/refresh")
     LoginResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return auth.refresh(request.refreshToken());

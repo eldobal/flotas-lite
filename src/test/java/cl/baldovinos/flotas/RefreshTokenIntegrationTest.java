@@ -31,9 +31,24 @@ class RefreshTokenIntegrationTest extends IntegrationTest {
         var nueva = renovar(inicial.refreshToken());
         assertThat(nueva.refreshToken()).isNotEqualTo(inicial.refreshToken());
 
-        // Reutilizar el token viejo cierra toda la sesión: el nuevo tampoco sirve.
+        // Pasado el plazo de reintento, usar el token viejo cierra toda la sesión: el nuevo tampoco sirve.
+        usadoHace(31, inicial.refreshToken());
         pedirRenovacion(inicial.refreshToken()).andExpect(status().isUnauthorized());
         pedirRenovacion(nueva.refreshToken()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void siSePierdeLaRespuestaSePuedeReintentar() throws Exception {
+        var inicial = login();
+        renovar(inicial.refreshToken()); // Esta respuesta no llega a la app.
+        usadoHace(20, inicial.refreshToken());
+
+        var reintento = renovar(inicial.refreshToken());
+        renovar(reintento.refreshToken());
+
+        // Reintentar no alarga el plazo: sigue contando desde el primer uso.
+        var usado = tokens.findByTokenHash(RandomKeys.hash(inicial.refreshToken())).orElseThrow().getUsedAt();
+        assertThat(usado).isBefore(Instant.now().minusSeconds(19));
     }
 
     @Test
@@ -64,6 +79,11 @@ class RefreshTokenIntegrationTest extends IntegrationTest {
 
         pedirRenovacion(vencido).andExpect(status().isUnauthorized());
         pedirRenovacion(RandomKeys.generate()).andExpect(status().isUnauthorized());
+    }
+
+    /** Simula que el token se usó hace esos segundos. */
+    private void usadoHace(int segundos, String token) {
+        tokens.findByTokenHash(RandomKeys.hash(token)).orElseThrow().markUsed(Instant.now().minusSeconds(segundos));
     }
 
     private Sesion login() throws Exception {

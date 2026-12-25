@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Un vehículo virtual: avanza por su ruta a una velocidad que cambia y vuelve al inicio al terminar. */
+/** Un vehículo virtual: avanza por su ruta a una velocidad que cambia y vuelve por el mismo camino. */
 class SimulatedVehicle {
 
     record Lectura(double lat, double lng, double speedKmh, double heading) {
@@ -21,7 +21,9 @@ class SimulatedVehicle {
     SimulatedVehicle(Routes.Ruta ruta, Random random) {
         this.ruta = ruta;
         this.random = random;
-        this.puntos = ruta.puntos();
+        // Ida y vuelta: así, al terminar, ya está en el inicio y no salta.
+        this.puntos = new ArrayList<>(ruta.puntos());
+        this.puntos.addAll(ruta.puntos().reversed());
         double largo = 0;
         for (int i = 0; i < puntos.size() - 1; i++) {
             largo += distancia(puntos.get(i), puntos.get(i + 1));

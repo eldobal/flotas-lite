@@ -1,6 +1,7 @@
 package cl.baldovinos.flotas.auth;
 
 import cl.baldovinos.flotas.common.RandomKeys;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -10,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** Las sesiones: cada login abre una, cada renovación cambia su token y el logout la cierra. */
 @Service
 public class RefreshTokenService {
+
+    /** Si se pierde la respuesta de una renovación, la app reintenta con el mismo token: no es un robo. */
+    private static final Duration REINTENTO = Duration.ofSeconds(30);
 
     private final RefreshTokenRepository tokens;
     private final JwtProperties jwt;
@@ -26,21 +30,24 @@ public class RefreshTokenService {
     }
 
     /**
-     * Cambia el token usado por uno nuevo de la misma sesión. Si llega un token ya usado, alguien lo copió:
-     * se cierra toda la sesión. El noRollbackFor hace que ese cierre se guarde aunque la respuesta sea un 401.
+     * Cambia el token usado por uno nuevo de la misma sesión. Si llega un token usado hace más de 30 segundos,
+     * alguien lo copió: se cierra toda la sesión. El noRollbackFor hace que ese cierre se guarde aunque la respuesta sea un 401.
      */
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public Renovacion renovar(String token) {
         var actual = tokens.findForUpdate(RandomKeys.hash(token)).orElseThrow(InvalidRefreshTokenException::new);
-        if (actual.getUsedAt() != null) {
+        var ahora = Instant.now();
+        if (actual.getUsedAt() != null && actual.getUsedAt().plus(REINTENTO).isBefore(ahora)) {
             tokens.deleteByFamilyId(actual.getFamilyId());
             throw new InvalidRefreshTokenException();
         }
-        var ahora = Instant.now();
         if (!actual.getExpiresAt().isAfter(ahora)) {
             throw new InvalidRefreshTokenException();
         }
-        actual.markUsed(ahora);
+        // El plazo cuenta desde el primer uso: reintentar no lo alarga.
+        if (actual.getUsedAt() == null) {
+            actual.markUsed(ahora);
+        }
         return new Renovacion(actual.getUserId(), crear(actual.getUserId(), actual.getFamilyId()));
     }
 
