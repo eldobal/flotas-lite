@@ -52,7 +52,12 @@ public class TelemetryService {
         this.retencion = retencion;
     }
 
-    public long ingest(String deviceKey, TelemetryRequest request) {
+    /** nueva es false si esa lectura ya estaba guardada: el id es el de la original. */
+    public record Ingesta(long id, boolean nueva) {
+    }
+
+    /** Una lectura es la misma si coinciden el vehículo y la hora. Repetirla no guarda ni avisa nada. */
+    public Ingesta ingest(String deviceKey, TelemetryRequest request) {
         if (deviceKey == null || deviceKey.isBlank()) {
             throw new InvalidDeviceKeyException();
         }
@@ -61,6 +66,11 @@ public class TelemetryService {
                 .orElseThrow(InvalidDeviceKeyException::new);
 
         var at = request.recordedAt() != null ? request.recordedAt() : Instant.now();
+        // La fila del vehículo está bloqueada: otro envío de la misma lectura espera y la encuentra aquí.
+        var repetida = positions.findByVehicleIdAndRecordedAt(vehicle.getId(), at);
+        if (repetida.isPresent()) {
+            return new Ingesta(repetida.get().getId(), false);
+        }
         var saved = positions.save(new Position(vehicle.getId(), request.lat(), request.lng(),
                 request.speedKmh(), request.heading(), at));
         var updated = vehicles.updateLastPosition(vehicle.getId(), request.lat(), request.lng(),
@@ -79,14 +89,18 @@ public class TelemetryService {
                         request.lat(), request.lng()));
             }
         }
-        return saved.getId();
+        return new Ingesta(saved.getId(), true);
     }
 
-    /** Todo o nada. De la más antigua a la más nueva, para que geocercas y excesos ocurran en orden. */
+    /** Todo o nada. De la más antigua a la más nueva, para que geocercas y excesos ocurran en orden. Devuelve cuántas eran nuevas. */
     public int ingestBatch(String deviceKey, List<TelemetryRequest> readings) {
-        readings.stream().sorted(Comparator.comparing(TelemetryRequest::recordedAt))
-                .forEach(r -> ingest(deviceKey, r));
-        return readings.size();
+        int nuevas = 0;
+        for (var r : readings.stream().sorted(Comparator.comparing(TelemetryRequest::recordedAt)).toList()) {
+            if (ingest(deviceKey, r).nueva()) {
+                nuevas++;
+            }
+        }
+        return nuevas;
     }
 
     // Cada noche, borra las posiciones vencidas. La última posición vive en vehicles y no se toca.

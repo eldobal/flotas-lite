@@ -35,7 +35,8 @@ class TelemetryController {
 
     /** Lo llama el GPS con su clave en la cabecera X-Device-Key. No usa JWT. */
     @Operation(summary = "Envía una lectura del GPS",
-            description = "Lo llama el GPS con su clave en X-Device-Key; no usa JWT. Responde el id de la lectura guardada.")
+            description = "Lo llama el GPS con su clave en X-Device-Key; no usa JWT. Responde el id de la lectura guardada. "
+                    + "Reenviar una lectura con el mismo recordedAt no la duplica: responde el id de la original.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Lectura guardada"),
             @ApiResponse(responseCode = "401", description = "Falta la clave o no corresponde a ningún vehículo")
@@ -43,13 +44,14 @@ class TelemetryController {
     @PostMapping("/api/telemetry")
     ResponseEntity<Saved> ingest(@RequestHeader(value = "X-Device-Key", required = false) String deviceKey,
             @Valid @RequestBody TelemetryRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(new Saved(service.ingest(deviceKey, request)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Saved(service.ingest(deviceKey, request).id()));
     }
 
     /** Varias lecturas de una vez, con la misma clave. */
     @Operation(summary = "Envía un lote de lecturas acumuladas",
             description = "De 1 a 200 lecturas, cada una con recordedAt (hora del GPS). Todo o nada: si una no es válida, "
-                    + "no se guarda ninguna. Reenviar el mismo lote duplica las lecturas. Responde cuántas se guardaron.")
+                    + "no se guarda ninguna. Reenviar el mismo lote no duplica: las lecturas con un recordedAt ya guardado se ignoran. "
+                    + "Responde cuántas eran nuevas ('saved'), que puede ser 0.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Lote guardado"),
             @ApiResponse(responseCode = "400", description = "Lote vacío, con más de 200 lecturas, o alguna lectura sin recordedAt"),

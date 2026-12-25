@@ -4,11 +4,11 @@ import java.time.Instant;
 
 public final class TelemetryResponses {
 
-    /** Respuesta del POST: el id de la lectura guardada. */
+    /** Respuesta del POST: el id de la lectura guardada, o de la original si era repetida. */
     public record Saved(long id) {
     }
 
-    /** Respuesta del lote: cuántas lecturas se guardaron. */
+    /** Respuesta del lote: cuántas lecturas nuevas se guardaron. Las repetidas no cuentan. */
     public record SavedBatch(int saved) {
     }
 

@@ -18,7 +18,7 @@ La respuesta sigue siendo una lista. Cuando llega vacía, no hay más.
 
 **Paginar por cursor y no por número de página.** Con `page=3`, la base lee y descarta las páginas 1 y 2. Además, como llegan lecturas todo el tiempo, los elementos se correrían y verías repetidos. El cursor dice «dame lo anterior a esto»: es rápido gracias al índice `(vehicle_id, recorded_at DESC)` y no se corre.
 
-**Por qué el cursor lleva el `id`.** Dos lecturas pueden tener la misma hora. Con solo `before`, una de ellas se perdería. El `id` desempata.
+**Por qué el cursor lleva el `id`.** Cuando se escribió, dos lecturas de un vehículo podían tener la misma hora, y con solo `before` una se perdería. Desde la migración V7 la hora es única por vehículo; el `id` se mantiene para no cambiar la API.
 
 Lo ves en [PositionRepository](../src/main/java/cl/baldovinos/flotas/telemetry/PositionRepository.java).
 

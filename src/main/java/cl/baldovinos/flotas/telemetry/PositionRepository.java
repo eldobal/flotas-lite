@@ -2,6 +2,7 @@ package cl.baldovinos.flotas.telemetry;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,7 +11,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface PositionRepository extends JpaRepository<Position, Long> {
 
-    // (recordedAt, id) es el cursor: el id desempata lecturas con la misma hora.
+    Optional<Position> findByVehicleIdAndRecordedAt(long vehicleId, Instant recordedAt);
+
+    // (recordedAt, id) es el cursor. La hora ya es única por vehículo; el id sigue porque la app lo envía.
     @Query("""
             select p from Position p
              where p.vehicleId = :vehicleId and p.recordedAt >= :from and p.recordedAt <= :to

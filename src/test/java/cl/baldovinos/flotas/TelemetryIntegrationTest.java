@@ -117,7 +117,7 @@ class TelemetryIntegrationTest extends IntegrationTest {
     @Test
     void elHistorialFiltraPorFechasYPaginaSinRepetirNiSaltar() throws Exception {
         var vehiculo = crearVehiculo("TL-0009");
-        for (var hora : new String[] {T1, T2, T2, T2}) {
+        for (var hora : new String[] {T1, T2, "2026-12-22T15:00:01Z", "2026-12-22T15:00:02Z"}) {
             enviar(vehiculo.key(), posicion(hora, 10)).andExpect(status().isCreated());
         }
         var ruta = "/api/vehicles/" + vehiculo.id() + "/positions";
@@ -162,6 +162,33 @@ class TelemetryIntegrationTest extends IntegrationTest {
         enviarLote(vehiculo.key()).andExpect(status().isBadRequest());
         enviarLote("clave-ajena", posicion(T1, 1)).andExpect(status().isUnauthorized());
         mvc.perform(conToken(get(ruta + "/positions"))).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void reenviarNoDuplicaLecturasNiEventos() throws Exception {
+        var vehiculo = crearVehiculo("TL-0014");
+        var otro = crearVehiculo("TL-0015");
+        var historial = "/api/vehicles/" + vehiculo.id() + "/positions";
+
+        // Con nanosegundos: PostgreSQL guarda microsegundos y debe reconocerla igual.
+        var precisa = posicion("2026-12-22T14:00:00.123456789Z", 80);
+        int id = JsonPath.read(enviar(vehiculo.key(), precisa).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        enviar(vehiculo.key(), precisa).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(id));
+
+        // Un lote con una lectura repetida dentro, y luego el lote entero otra vez más una nueva.
+        enviarLote(vehiculo.key(), posicion(T2, 10), posicion(T2, 20)).andExpect(jsonPath("$.saved").value(1));
+        enviarLote(vehiculo.key(), posicion(T2, 10), posicion("2026-12-22T15:01:00Z", 10))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.saved").value(1));
+        enviarLote(vehiculo.key(), posicion(T2, 10)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saved").value(0));
+
+        mvc.perform(conToken(get(historial))).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[1].speedKmh").value(10.0)); // vale la primera que llegó
+        assertThat(events.stream(PositionRecordedEvent.class).count()).isEqualTo(3);
+
+        // La misma hora en otro vehículo es otra lectura.
+        enviarLote(otro.key(), posicion(T2, 10)).andExpect(jsonPath("$.saved").value(1));
     }
 
     private ResultActions enviarLote(String clave, String... lecturas) throws Exception {
