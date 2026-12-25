@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.config;
 
+import cl.baldovinos.flotas.auth.CurrentUsers;
 import cl.baldovinos.flotas.live.LiveSessions;
 import java.security.Principal;
 import org.springframework.messaging.Message;
@@ -9,6 +10,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -22,10 +24,12 @@ import org.springframework.stereotype.Component;
 class StompAuthInterceptor implements ChannelInterceptor {
 
     private final JwtDecoder jwtDecoder;
+    private final CurrentUsers currentUsers;
     private final LiveSessions sessions;
 
-    StompAuthInterceptor(JwtDecoder jwtDecoder, LiveSessions sessions) {
+    StompAuthInterceptor(JwtDecoder jwtDecoder, CurrentUsers currentUsers, LiveSessions sessions) {
         this.jwtDecoder = jwtDecoder;
+        this.currentUsers = currentUsers;
         this.sessions = sessions;
     }
 
@@ -54,8 +58,10 @@ class StompAuthInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException("Falta el token: envía Authorization: Bearer <token> en CONNECT");
         }
         try {
-            return jwtDecoder.decode(cabecera.substring("Bearer ".length()));
-        } catch (JwtException e) {
+            var jwt = jwtDecoder.decode(cabecera.substring("Bearer ".length()));
+            currentUsers.from(jwt); // rechaza un token anulado, igual que la API REST
+            return jwt;
+        } catch (JwtException | AuthenticationException e) {
             throw new MessageDeliveryException("Token inválido o vencido");
         }
     }

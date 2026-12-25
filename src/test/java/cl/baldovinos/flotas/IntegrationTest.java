@@ -7,12 +7,18 @@ import cl.baldovinos.flotas.auth.Role;
 import cl.baldovinos.flotas.auth.User;
 import cl.baldovinos.flotas.auth.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -45,6 +51,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected PasswordEncoder encoder;
 
+    @Autowired
+    protected JwtEncoder jwtEncoder;
+
     protected void crearUsuario() {
         if (users.findByEmailIgnoreCase(EMAIL).isEmpty()) {
             users.save(new User(EMAIL, encoder.encode(PASSWORD), "Tester", Role.ADMIN));
@@ -59,6 +68,22 @@ public abstract class IntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.accessToken");
+    }
+
+    /** Los datos de un token válido del usuario de prueba, que ya debe existir. */
+    protected JwtClaimsSet.Builder claims(Instant emitido, Instant expira) {
+        var usuario = users.findByEmailIgnoreCase(EMAIL).orElseThrow();
+        return JwtClaimsSet.builder().subject(EMAIL).claim("uid", usuario.getId())
+                .claim("ver", usuario.getTokenVersion()).issuedAt(emitido).expiresAt(expira);
+    }
+
+    protected String firmar(JwtClaimsSet claims) {
+        return firmar(jwtEncoder, claims);
+    }
+
+    protected static String firmar(JwtEncoder encoder, JwtClaimsSet claims) {
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
     }
 
     protected static String credenciales(String email, String password) {

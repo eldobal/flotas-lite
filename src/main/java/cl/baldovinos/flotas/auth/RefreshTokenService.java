@@ -16,17 +16,19 @@ public class RefreshTokenService {
     private static final Duration REINTENTO = Duration.ofSeconds(30);
 
     private final RefreshTokenRepository tokens;
+    private final UserRepository users;
     private final JwtProperties jwt;
 
-    RefreshTokenService(RefreshTokenRepository tokens, JwtProperties jwt) {
+    RefreshTokenService(RefreshTokenRepository tokens, UserRepository users, JwtProperties jwt) {
         this.tokens = tokens;
+        this.users = users;
         this.jwt = jwt;
     }
 
     /** Abre una sesión nueva y devuelve su token. */
     @Transactional
-    public String crearSesion(long userId) {
-        return crear(userId, UUID.randomUUID());
+    public String crearSesion(User usuario) {
+        return crear(usuario, UUID.randomUUID());
     }
 
     /**
@@ -44,11 +46,15 @@ public class RefreshTokenService {
         if (!actual.getExpiresAt().isAfter(ahora)) {
             throw new InvalidRefreshTokenException();
         }
+        // Tras un cambio de clave, el token lleva una versión anterior a la del usuario.
+        var usuario = users.findById(actual.getUserId())
+                .filter(u -> u.aceptaVersion(actual.getTokenVersion()))
+                .orElseThrow(InvalidRefreshTokenException::new);
         // El plazo cuenta desde el primer uso: reintentar no lo alarga.
         if (actual.getUsedAt() == null) {
             actual.markUsed(ahora);
         }
-        return new Renovacion(actual.getUserId(), crear(actual.getUserId(), actual.getFamilyId()));
+        return new Renovacion(usuario, crear(usuario, actual.getFamilyId()));
     }
 
     /** Cierra la sesión de ese token. Un token desconocido no es un error: el resultado es el mismo. */
@@ -65,13 +71,15 @@ public class RefreshTokenService {
         tokens.deleteExpired(Instant.now());
     }
 
-    private String crear(long userId, UUID familia) {
+    // Guarda la versión que se leyó al validar: si la clave cambia a la vez, este token ya nace anulado.
+    private String crear(User usuario, UUID familia) {
         var token = RandomKeys.generate();
         var vence = Instant.now().plus(jwt.refreshTtl());
-        tokens.save(new RefreshToken(userId, RandomKeys.hash(token), familia, vence));
+        tokens.save(new RefreshToken(usuario.getId(), RandomKeys.hash(token), familia, usuario.getTokenVersion(),
+                vence));
         return token;
     }
 
-    public record Renovacion(long userId, String token) {
+    public record Renovacion(User usuario, String token) {
     }
 }

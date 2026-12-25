@@ -22,7 +22,7 @@ curl -i localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{
 
 ## Lo que hay que entender
 
-**Dos tokens, dos vidas.** El access token es un JWT: el servidor no lo guarda, así que no se puede anular antes de que venza. El refresh token sí se guarda (solo su hash) y por eso se puede cerrar. Por eso el de larga duración es el que se revoca.
+**Dos tokens, dos vidas.** El access token es un JWT: el servidor no lo guarda, así que un logout no lo anula antes de que venza. El refresh token sí se guarda (solo su hash) y por eso se puede cerrar. Por eso el de larga duración es el que se revoca.
 
 **Rotación: cada refresh token sirve una vez.** Al renovar, el token usado se marca y se entrega uno nuevo de la misma sesión. Si alguien copia un token y lo usa después, el servidor lo detecta porque ya está marcado como usado hace más de 30 segundos. En ese caso cierra toda la sesión, también el token nuevo, porque lo más probable es que alguien lo esté usando. Lo comprueba `renovarDaUnParNuevoYElViejoYaNoSirve`.
 
@@ -32,7 +32,7 @@ curl -i localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{
 
 **Renovar con dos peticiones a la vez.** La fila del token se bloquea mientras se renueva (`PESSIMISTIC_WRITE`). Si llegan dos peticiones con el mismo token, la segunda espera y recibe su propio par, por el plazo de 30 segundos. Aun así, la app no debe disparar dos renovaciones a la vez: pasado el plazo, la segunda **cierra la sesión**. En Flutter, un `QueuedInterceptor` de Dio se encarga de que sea así.
 
-**Lo que no se puede anular.** Después de un logout, el access token que ya tenías sirve hasta que vence, como máximo una hora.
+**Lo que no se puede anular.** Después de un logout, el access token que ya tenías sirve hasta que vence, como máximo una hora. Cambiar la clave o desactivar la cuenta sí anula los dos tokens al instante (etapa 15).
 
 ## En Flutter (Dio)
 

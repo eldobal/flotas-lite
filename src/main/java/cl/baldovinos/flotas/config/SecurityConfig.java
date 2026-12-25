@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.config;
 
+import cl.baldovinos.flotas.auth.CurrentUsers;
 import cl.baldovinos.flotas.auth.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,10 +15,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -38,7 +41,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CorsConfigurationSource corsSource,
-            ObjectMapper json) throws Exception {
+            CurrentUsers currentUsers, ObjectMapper json) throws Exception {
         http
                 .csrf(csrf -> csrf.disable()) // no hay cookies de sesión: CSRF no aplica
                 .cors(Customizer.withDefaults())
@@ -52,7 +55,11 @@ class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
-                        .jwt(Customizer.withDefaults())
+                        .jwt(j -> j.jwtAuthenticationConverter(jwt -> {
+                            var usuario = currentUsers.from(jwt);
+                            return UsernamePasswordAuthenticationToken.authenticated(usuario, jwt,
+                                    AuthorityUtils.createAuthorityList("ROLE_" + usuario.role()));
+                        }))
                         .authenticationEntryPoint((request, response, ex) -> {
                             response.setHeader("WWW-Authenticate", "Bearer");
                             escribirProblema(response, json, HttpStatus.UNAUTHORIZED,

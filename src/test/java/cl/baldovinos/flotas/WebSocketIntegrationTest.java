@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Type;
+import java.time.Instant;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -15,6 +16,8 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.test.context.transaction.AfterTransaction;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
@@ -29,6 +32,17 @@ class WebSocketIntegrationTest extends IntegrationTest {
 
     @Autowired
     SimpMessagingTemplate mensajes;
+
+    // El WebSocket corre en otro hilo: solo ve al usuario si está confirmado en la base.
+    @BeforeTransaction
+    void guardarUsuario() {
+        crearUsuario();
+    }
+
+    @AfterTransaction
+    void borrarUsuario() {
+        users.delete(users.findByEmailIgnoreCase(EMAIL).orElseThrow());
+    }
 
     @Test
     void conTokenSeConectaYRecibeLosMensajesDelTema() throws Exception {
@@ -67,6 +81,14 @@ class WebSocketIntegrationTest extends IntegrationTest {
         var conTokenFalso = new StompHeaders();
         conTokenFalso.add("Authorization", "Bearer basura");
         assertNoConecta(conTokenFalso);
+    }
+
+    @Test
+    void conUnTokenAnuladoLaConexionNoSeEstablece() {
+        var ahora = Instant.now();
+        var anulado = new StompHeaders();
+        anulado.add("Authorization", "Bearer " + firmar(claims(ahora, ahora.plusSeconds(600)).claim("ver", 99).build()));
+        assertNoConecta(anulado);
     }
 
     @Test

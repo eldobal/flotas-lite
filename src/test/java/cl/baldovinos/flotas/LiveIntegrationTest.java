@@ -16,11 +16,8 @@ import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.test.context.transaction.AfterTransaction;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,8 +38,16 @@ class LiveIntegrationTest extends IntegrationTest {
     @Autowired
     PlatformTransactionManager transacciones;
 
-    @Autowired
-    JwtEncoder jwtEncoder;
+    // El WebSocket corre en otro hilo: solo ve al usuario si está confirmado en la base.
+    @BeforeTransaction
+    void guardarUsuario() {
+        crearUsuario();
+    }
+
+    @AfterTransaction
+    void borrarUsuario() {
+        users.delete(users.findByEmailIgnoreCase(EMAIL).orElseThrow());
+    }
 
     @Test
     void laPosicionConfirmadaLlegaAlTemaDeFlota() throws Exception {
@@ -84,7 +89,7 @@ class LiveIntegrationTest extends IntegrationTest {
 
     @Test
     void laConexionSeCierraCuandoVenceElToken() throws Exception {
-        var sesion = conectar(tokenQueVence(Instant.now().plusSeconds(3)));
+        var sesion = conectar(firmar(claims(Instant.now(), Instant.now().plusSeconds(3)).build()));
 
         long limite = System.currentTimeMillis() + 10_000;
         while (sesion.isConnected() && System.currentTimeMillis() < limite) {
@@ -146,11 +151,5 @@ class LiveIntegrationTest extends IntegrationTest {
             }
         });
         return cola;
-    }
-
-    private String tokenQueVence(Instant expira) {
-        var claims = JwtClaimsSet.builder().subject(EMAIL).issuedAt(Instant.now()).expiresAt(expira).build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
-                .getTokenValue();
     }
 }

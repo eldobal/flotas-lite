@@ -38,7 +38,7 @@ public class AuthService {
         var user = users.findByEmailIgnoreCase(email.strip());
         boolean valida;
         if (user.isPresent()) {
-            valida = passwords.matches(password, user.get().getPasswordHash());
+            valida = passwords.matches(password, user.get().getPasswordHash()) && user.get().isActive();
         } else {
             passwords.matches(password, hashFalso);
             valida = false;
@@ -49,13 +49,12 @@ public class AuthService {
         }
         limiter.exito(email);
         var usuario = user.get();
-        return respuesta(usuario, sesiones.crearSesion(usuario.getId()));
+        return respuesta(usuario, sesiones.crearSesion(usuario));
     }
 
     public LoginResponse refresh(String refreshToken) {
         var renovacion = sesiones.renovar(refreshToken);
-        var usuario = users.findById(renovacion.userId()).orElseThrow(InvalidRefreshTokenException::new);
-        return respuesta(usuario, renovacion.token());
+        return respuesta(renovacion.usuario(), renovacion.token());
     }
 
     public void logout(String refreshToken) {
@@ -63,13 +62,15 @@ public class AuthService {
     }
 
     private LoginResponse respuesta(User usuario, String refreshToken) {
-        return new LoginResponse(emitir(usuario.getEmail()), "Bearer", jwt.ttl().toSeconds(), refreshToken);
+        return new LoginResponse(emitir(usuario), "Bearer", jwt.ttl().toSeconds(), refreshToken);
     }
 
-    private String emitir(String subject) {
+    private String emitir(User usuario) {
         var ahora = Instant.now();
         var claims = JwtClaimsSet.builder()
-                .subject(subject)
+                .subject(usuario.getEmail())
+                .claim("uid", usuario.getId())
+                .claim("ver", usuario.getTokenVersion())
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(jwt.ttl()))
                 .build();

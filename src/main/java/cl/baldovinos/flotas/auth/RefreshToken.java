@@ -20,6 +20,7 @@ public class RefreshToken {
     private long userId;
     private String tokenHash;
     private UUID familyId;
+    private int tokenVersion;
     private Instant usedAt;
     private Instant expiresAt;
     private Instant createdAt = Instant.now();
@@ -28,10 +29,11 @@ public class RefreshToken {
         // JPA necesita un constructor vacío.
     }
 
-    public RefreshToken(long userId, String tokenHash, UUID familyId, Instant expiresAt) {
+    public RefreshToken(long userId, String tokenHash, UUID familyId, int tokenVersion, Instant expiresAt) {
         this.userId = userId;
         this.tokenHash = tokenHash;
         this.familyId = familyId;
+        this.tokenVersion = tokenVersion;
         this.expiresAt = expiresAt;
     }
 
@@ -42,6 +44,7 @@ public class RefreshToken {
     public long getUserId() { return userId; }
     public String getTokenHash() { return tokenHash; }
     public UUID getFamilyId() { return familyId; }
+    public int getTokenVersion() { return tokenVersion; }
     public Instant getUsedAt() { return usedAt; }
     public Instant getExpiresAt() { return expiresAt; }
 }

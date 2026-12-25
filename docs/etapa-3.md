@@ -53,6 +53,8 @@ Ahora responde **200**. Para Swagger, abre `http://localhost:8080/swagger-ui.htm
 
 Lo importante: el servidor **no guarda sesiones**. Toda la información que necesita viene dentro del token, firmado. Por eso puede escalar a varias instancias sin compartir memoria.
 
+> **Desde la etapa 15**, cada petición también consulta al usuario en la base, para que un cambio de clave o una cuenta desactivada anulen el token al instante. Sigue funcionando con varias instancias: el dato está en la base, no en la memoria.
+
 ## Por qué el mensaje de error es el mismo
 
 Si la contraseña está mal y si el correo no existe, la respuesta es idéntica: `Correo o contraseña incorrectos`. Así nadie puede usar la API para descubrir qué correos están registrados.

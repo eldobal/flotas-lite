@@ -74,7 +74,7 @@ class RefreshTokenIntegrationTest extends IntegrationTest {
         crearUsuario();
         long userId = users.findByEmailIgnoreCase(EMAIL).orElseThrow().getId();
         var vencido = RandomKeys.generate();
-        tokens.save(new RefreshToken(userId, RandomKeys.hash(vencido), UUID.randomUUID(),
+        tokens.save(new RefreshToken(userId, RandomKeys.hash(vencido), UUID.randomUUID(), 0,
                 Instant.now().minusSeconds(60)));
 
         pedirRenovacion(vencido).andExpect(status().isUnauthorized());
