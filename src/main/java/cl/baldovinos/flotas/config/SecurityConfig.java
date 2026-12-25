@@ -48,6 +48,8 @@ class SecurityConfig {
                         // El GPS no tiene JWT: su clave se valida en el servicio.
                         .requestMatchers(HttpMethod.POST, "/api/telemetry", "/api/telemetry/batch").permitAll()
                         .requestMatchers("/ws", "/error", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        // Solo existen en el puerto de administración (management.server.port).
+                        .requestMatchers("/actuator/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
                         .jwt(Customizer.withDefaults())

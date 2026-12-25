@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.alerts;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -21,12 +22,15 @@ class AlertNotifier {
 
     private final List<NotificationPort> canales;
     private final Duration pausa;
+    private final MeterRegistry registry;
     // Una entrada por vehículo y tipo: el tamaño lo limita la flota.
     private final Map<String, Instant> ultimos = new ConcurrentHashMap<>();
 
-    AlertNotifier(List<NotificationPort> canales, @Value("${app.notifications.cooldown}") Duration pausa) {
+    AlertNotifier(List<NotificationPort> canales, @Value("${app.notifications.cooldown}") Duration pausa,
+            MeterRegistry registry) {
         this.canales = canales;
         this.pausa = pausa;
+        this.registry = registry;
     }
 
     @Async("avisos")
@@ -36,15 +40,22 @@ class AlertNotifier {
         boolean frenado = !permitir(alerta);
         for (var canal : canales) {
             if (frenado && canal.limitado()) {
+                contar(canal, "frenado");
                 continue;
             }
             try {
                 canal.send(alerta);
+                contar(canal, "enviado");
             } catch (RuntimeException e) {
+                contar(canal, "fallido");
                 // Un canal caído no debe dejar sin aviso a los demás.
                 log.warn("Falló el aviso por {}: {}", canal.getClass().getSimpleName(), e.getMessage());
             }
         }
+    }
+
+    private void contar(NotificationPort canal, String resultado) {
+        registry.counter("flotas.avisos", "canal", canal.getClass().getSimpleName(), "resultado", resultado).increment();
     }
 
     private boolean permitir(AlertResponse alerta) {

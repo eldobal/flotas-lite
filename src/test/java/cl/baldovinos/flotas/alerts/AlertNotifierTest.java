@@ -2,6 +2,7 @@ package cl.baldovinos.flotas.alerts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class AlertNotifierTest {
 
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final List<AlertResponse> limitado = new ArrayList<>();
     private final List<AlertResponse> libre = new ArrayList<>();
 
@@ -30,7 +32,7 @@ class AlertNotifierTest {
 
     @Test
     void elFrenoEsPorVehiculoYTipoYNoAfectaAlLog() {
-        var avisos = new AlertNotifier(List.of(limitado::add, log), Duration.ofMinutes(15));
+        var avisos = new AlertNotifier(List.of(limitado::add, log), Duration.ofMinutes(15), registry);
 
         avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
         avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
@@ -39,6 +41,8 @@ class AlertNotifierTest {
 
         assertThat(limitado).hasSize(3);
         assertThat(libre).hasSize(4);
+        assertThat(avisos("frenado")).isEqualTo(1);
+        assertThat(avisos("enviado")).isEqualTo(7);
     }
 
     @Test
@@ -47,8 +51,15 @@ class AlertNotifierTest {
             throw new IllegalStateException("SMTP caído");
         };
 
-        new AlertNotifier(List.of(roto, limitado::add), Duration.ZERO).onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+        new AlertNotifier(List.of(roto, limitado::add), Duration.ZERO, registry)
+                .onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
 
         assertThat(limitado).hasSize(1);
+        assertThat(avisos("fallido")).isEqualTo(1);
+    }
+
+    private double avisos(String resultado) {
+        return registry.get("flotas.avisos").tag("resultado", resultado).counters().stream()
+                .mapToDouble(c -> c.count()).sum();
     }
 }

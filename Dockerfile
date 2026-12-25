@@ -16,9 +16,10 @@ RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 COPY --from=build /app/app.jar app.jar
 USER app
-EXPOSE 8080
-# Swagger es público: si responde, la app está arriba.
+# 8081 es salud y métricas: no publicarlo en internet.
+EXPOSE 8080 8081
+# Incluye la conexión a la base.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
-  CMD curl -fsS http://localhost:8080/v3/api-docs >/dev/null || exit 1
+  CMD curl -fsS http://localhost:8081/actuator/health >/dev/null || exit 1
 # JAVA_OPTS permite ajustar la memoria sin reconstruir la imagen, por ejemplo -Xmx512m.
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

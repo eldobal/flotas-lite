@@ -23,6 +23,8 @@ services:
     ports:
       # Por defecto 8080. Si ya tienes otra app ahí, cambia API_PORT.
       - "127.0.0.1:${API_PORT:-8080}:8080"
+      # Salud y métricas: solo accesible desde este equipo.
+      - "127.0.0.1:${METRICS_PORT:-8081}:8081"
     environment:
       DB_URL: jdbc:postgresql://db:5432/flotas
       DB_USER: flotas
@@ -54,5 +56,17 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # Guarda el historial de las métricas (15 días). Consultas y gráficos en http://localhost:9090
+  prometheus:
+    # Versión 3.17.0
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    profiles: ["metrics"]
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090" # no lleva autenticación: solo accesible desde este equipo
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
 volumes:
   db-data:
+  prometheus-data:

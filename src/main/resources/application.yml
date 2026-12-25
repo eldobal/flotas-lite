@@ -21,6 +21,24 @@ spring:
     # Obliga a cargar los datos dentro del servicio, no mientras se arma la respuesta HTTP.
     open-in-view: false
 
+management:
+  server:
+    # Puerto aparte y sin autenticación: no publicarlo en internet.
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  health:
+    mail:
+      # Sin correo la API sigue sirviendo: un SMTP caído no debe marcarla como enferma.
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        # Permite calcular percentiles de latencia en Prometheus.
+        http.server.requests: true
+
 app:
   jwt:
     # Obligatorio: sin JWT_SECRET (o con menos de 32 caracteres) la app no arranca.

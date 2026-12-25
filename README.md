@@ -93,6 +93,8 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | JWT |
 | `/ws` (STOMP) | Temas `/topic/fleet` y `/topic/alerts`, solo lectura | JWT en CONNECT |
 
+**Salud y métricas:** en otro puerto, `http://localhost:8081/actuator/health` y `/actuator/prometheus`. No llevan autenticación: ese puerto no se publica en internet. Para guardar el historial y graficarlo con Prometheus en `http://localhost:9090`: `docker compose --profile metrics up -d --build`. Detalle en la [etapa 14](docs/etapa-14.md).
+
 ## Estructura
 
 ```
@@ -103,6 +105,7 @@ src/main/java/cl/baldovinos/flotas/
   geofences/   polígonos en PostGIS y detección de entradas y salidas
   alerts/      alertas de geocerca, velocidad y sin señal
   notifications/  correo de las alertas
+  metrics/     contadores de lecturas y alertas
   live/        envío en tiempo real por WebSocket
   simulator/   vehículos simulados del perfil demo
   config/      seguridad, WebSocket, Swagger
@@ -125,6 +128,7 @@ src/main/java/cl/baldovinos/flotas/
 11. [Viajes, paradas y distancia](docs/etapa-11.md)
 12. [Alerta «sin señal»](docs/etapa-12.md)
 13. [Notificaciones por correo](docs/etapa-13.md)
+14. [Métricas y salud](docs/etapa-14.md)
 
 ## Integración continua
 

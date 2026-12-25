@@ -69,6 +69,7 @@ public class TelemetryService {
         // La fila del vehículo está bloqueada: otro envío de la misma lectura espera y la encuentra aquí.
         var repetida = positions.findByVehicleIdAndRecordedAt(vehicle.getId(), at);
         if (repetida.isPresent()) {
+            events.publishEvent(new ReadingReceivedEvent(false));
             return new Ingesta(repetida.get().getId(), false);
         }
         var saved = positions.save(new Position(vehicle.getId(), request.lat(), request.lng(),
@@ -89,6 +90,7 @@ public class TelemetryService {
                         request.lat(), request.lng()));
             }
         }
+        events.publishEvent(new ReadingReceivedEvent(true));
         return new Ingesta(saved.getId(), true);
     }
 
