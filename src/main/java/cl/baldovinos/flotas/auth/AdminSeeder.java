@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 class AdminSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminSeeder.class);
-    private static final int CLAVE_MINIMA = 12;
 
     private final UserRepository users;
     private final PasswordEncoder passwords;
@@ -35,8 +34,8 @@ class AdminSeeder implements ApplicationRunner {
             log.warn("No hay ningún administrador: define ADMIN_EMAIL y ADMIN_PASSWORD para crear el primero");
             return;
         }
-        if (admin.password().strip().length() < CLAVE_MINIMA) {
-            throw new IllegalStateException("ADMIN_PASSWORD debe tener al menos " + CLAVE_MINIMA + " caracteres");
+        if (admin.password().strip().length() < NewPassword.MINIMO) {
+            throw new IllegalStateException("ADMIN_PASSWORD debe tener al menos " + NewPassword.MINIMO + " caracteres");
         }
         users.save(new User(admin.email(), passwords.encode(admin.password()), "Administrador", Role.ADMIN));
         log.info("Primer administrador creado");

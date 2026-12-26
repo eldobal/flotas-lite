@@ -62,7 +62,8 @@ public class AuthService {
     }
 
     private LoginResponse respuesta(User usuario, String refreshToken) {
-        return new LoginResponse(emitir(usuario), "Bearer", jwt.ttl().toSeconds(), refreshToken);
+        return new LoginResponse(emitir(usuario), "Bearer", jwt.ttl().toSeconds(), refreshToken,
+                usuario.getRole(), usuario.getVehicleId());
     }
 
     private String emitir(User usuario) {

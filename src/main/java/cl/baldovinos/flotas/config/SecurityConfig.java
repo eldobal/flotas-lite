@@ -56,6 +56,7 @@ class SecurityConfig {
                         // Solo existen en el puerto de administración (management.server.port).
                         .requestMatchers("/actuator/**").permitAll()
                         // Lo único que puede hacer un conductor. Las listas las filtra el servicio.
+                        .requestMatchers(HttpMethod.PUT, "/api/auth/password").hasAnyRole("ADMIN", "DRIVER")
                         .requestMatchers(HttpMethod.GET, "/api/vehicles", "/api/alerts").hasAnyRole("ADMIN", "DRIVER")
                         .requestMatchers(HttpMethod.GET, "/api/vehicles/{id}", "/api/vehicles/{id}/positions",
                                 "/api/vehicles/{id}/trips")

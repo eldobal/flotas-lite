@@ -29,7 +29,8 @@ class PermissionsIntegrationTest extends IntegrationTest {
     private static final Set<String> PUBLICAS = Set.of("POST /api/auth/login", "POST /api/auth/refresh",
             "POST /api/auth/logout", "POST /api/telemetry", "POST /api/telemetry/batch");
     private static final Set<String> DEL_CONDUCTOR = Set.of("GET /api/vehicles", "GET /api/vehicles/{id}",
-            "GET /api/vehicles/{id}/positions", "GET /api/vehicles/{id}/trips", "GET /api/alerts");
+            "GET /api/vehicles/{id}/positions", "GET /api/vehicles/{id}/trips", "GET /api/alerts",
+            "PUT /api/auth/password");
 
     @Autowired
     JdbcClient jdbc;
@@ -74,7 +75,8 @@ class PermissionsIntegrationTest extends IntegrationTest {
         }
         assertThat(probadas).contains("POST /api/vehicles", "PUT /api/vehicles/{id}", "DELETE /api/vehicles/{id}",
                 "POST /api/vehicles/{id}/device-key", "GET /api/geofences", "POST /api/geofences",
-                "POST /api/alerts/{id}/acknowledge", "POST /api/alerts/acknowledge");
+                "POST /api/alerts/{id}/acknowledge", "POST /api/alerts/acknowledge", "GET /api/users",
+                "POST /api/users", "PUT /api/users/{id}", "PUT /api/users/{id}/password");
     }
 
     @Test

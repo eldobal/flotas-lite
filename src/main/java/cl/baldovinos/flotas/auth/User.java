@@ -48,6 +48,17 @@ public class User {
         this.tokenVersion++;
     }
 
+    /** Desactivar también anula los tokens: si no, al reactivar la cuenta volverían a servir. */
+    public void update(String name, Role role, Long vehicleId, boolean active) {
+        if (this.active && !active) {
+            this.tokenVersion++;
+        }
+        this.name = name;
+        this.role = role;
+        this.vehicleId = vehicleId;
+        this.active = active;
+    }
+
     /** Si un token emitido con esa versión todavía sirve. */
     public boolean aceptaVersion(long version) {
         return active && tokenVersion == version;

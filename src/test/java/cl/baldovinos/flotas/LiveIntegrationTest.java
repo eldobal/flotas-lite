@@ -1,6 +1,8 @@
 package cl.baldovinos.flotas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import cl.baldovinos.flotas.alerts.Alert;
 import cl.baldovinos.flotas.alerts.AlertCreatedEvent;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
@@ -174,6 +177,38 @@ class LiveIntegrationTest extends IntegrationTest {
         assertThat(seCierra(conductor)).isTrue();
         assertThat(administrador.isConnected()).isTrue();
         administrador.disconnect();
+    }
+
+    @Test
+    void editarAUnConductorPorLaApiCierraSuConexionSoloSiCambiaSuAcceso() throws Exception {
+        long id = users.findByEmailIgnoreCase(CONDUCTOR).orElseThrow().getId();
+        var sesion = conectar(tokenDelConductor());
+
+        poner("/api/users/" + id, "{\"name\":\"Otro\",\"role\":\"DRIVER\",\"vehicleId\":%d,\"active\":true}"
+                .formatted(propio));
+        Thread.sleep(300);
+        assertThat(sesion.isConnected()).as("cambiar el nombre no cierra nada").isTrue();
+
+        poner("/api/users/" + id, "{\"name\":\"Otro\",\"role\":\"DRIVER\",\"vehicleId\":%d,\"active\":true}"
+                .formatted(ajeno));
+        assertThat(seCierra(sesion)).as("cambio de vehículo").isTrue();
+
+        var otra = conectar(tokenDelConductor());
+        poner("/api/users/" + id + "/password", "{\"password\":\"otra-clave-de-prueba\"}");
+        assertThat(seCierra(otra)).as("cambio de clave").isTrue();
+    }
+
+    /** Hace el PUT como administrador en una transacción que confirma: la del test se revierte y no avisaría. */
+    private void poner(String ruta, String json) {
+        var token = firmar(claims(Instant.now(), Instant.now().plusSeconds(600)).build());
+        enOtraTransaccion(() -> {
+            try {
+                mvc.perform(put(ruta).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().is2xxSuccessful());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     private String tokenDelConductor() {

@@ -53,6 +53,13 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(InvalidFieldException.class)
+    ProblemDetail invalidField(InvalidFieldException e) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Datos no válidos");
+        problem.setProperty("errors", Map.of(e.getField(), e.getMessage()));
+        return problem;
+    }
+
     @ExceptionHandler(TooManyLoginAttemptsException.class)
     ProblemDetail tooManyAttempts(TooManyLoginAttemptsException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
