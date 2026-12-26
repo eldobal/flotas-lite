@@ -140,6 +140,7 @@ src/main/java/cl/baldovinos/flotas/
 12. [Alerta «sin señal»](docs/etapa-12.md)
 13. [Notificaciones por correo](docs/etapa-13.md)
 14. [Métricas y salud](docs/etapa-14.md)
+15. [Usuarios, roles y permisos](docs/etapa-15.md)
 
 ## Integración continua
 
