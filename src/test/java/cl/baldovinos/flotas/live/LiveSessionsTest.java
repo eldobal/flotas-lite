@@ -33,7 +33,7 @@ class LiveSessionsTest {
         var sesion = mock(WebSocketSession.class);
         when(sesion.getId()).thenReturn("b");
         sessions.abrir(sesion);
-        sessions.venceEn("b", Instant.now().minusSeconds(1));
+        sessions.autenticada("b", 1, Instant.now().minusSeconds(1));
 
         sessions.cerrarVencidas(Instant.now());
 

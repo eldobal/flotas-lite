@@ -72,8 +72,12 @@ public abstract class IntegrationTest {
 
     /** Los datos de un token válido del usuario de prueba, que ya debe existir. */
     protected JwtClaimsSet.Builder claims(Instant emitido, Instant expira) {
-        var usuario = users.findByEmailIgnoreCase(EMAIL).orElseThrow();
-        return JwtClaimsSet.builder().subject(EMAIL).claim("uid", usuario.getId())
+        return claims(EMAIL, emitido, expira);
+    }
+
+    protected JwtClaimsSet.Builder claims(String correo, Instant emitido, Instant expira) {
+        var usuario = users.findByEmailIgnoreCase(correo).orElseThrow();
+        return JwtClaimsSet.builder().subject(correo).claim("uid", usuario.getId())
                 .claim("ver", usuario.getTokenVersion()).issuedAt(emitido).expiresAt(expira);
     }
 

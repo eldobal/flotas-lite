@@ -1,4 +1,4 @@
-// Escucha /topic/fleet y /topic/alerts como lo haría la app. Sin dependencias (Node 22).
+// Escucha /topic/fleet y /topic/alerts como lo haría la app de un administrador. Sin dependencias (Node 22).
 // Uso: node tools/escuchar.mjs <correo> <clave> [http://localhost:8080]
 const [, , email, password, base = 'http://localhost:8080'] = process.argv;
 if (!email || !password) {

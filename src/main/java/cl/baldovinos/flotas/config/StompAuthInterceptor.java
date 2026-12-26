@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.config;
 
+import cl.baldovinos.flotas.auth.CurrentUser;
 import cl.baldovinos.flotas.auth.CurrentUsers;
 import cl.baldovinos.flotas.live.LiveSessions;
 import java.security.Principal;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Controla lo que llega por STOMP. CONNECT valida el JWT: los navegadores no pueden enviar cabeceras al abrir el WebSocket.
- * Los clientes solo escuchan; los mensajes los publica el servidor.
+ * Los clientes solo escuchan; los mensajes los publica el servidor. Un conductor solo escucha los temas de su vehículo.
  */
 @Component
 class StompAuthInterceptor implements ChannelInterceptor {
@@ -42,27 +43,48 @@ class StompAuthInterceptor implements ChannelInterceptor {
         var comando = accessor.getCommand();
         // STOMP es el alias de CONNECT: si no se revisara, una conexión "STOMP" entraría sin token.
         if (StompCommand.CONNECT.equals(comando) || StompCommand.STOMP.equals(comando)) {
-            var jwt = autenticar(accessor.getFirstNativeHeader("Authorization"));
-            accessor.setUser(jwt::getSubject);
-            sessions.venceEn(accessor.getSessionId(), jwt.getExpiresAt());
+            var jwt = decodificar(accessor.getFirstNativeHeader("Authorization"));
+            var usuario = usuarioActual(jwt);
+            accessor.setUser(new Conectado(jwt));
+            sessions.autenticada(accessor.getSessionId(), usuario.id(), jwt.getExpiresAt());
         } else if (StompCommand.SEND.equals(comando) || StompCommand.MESSAGE.equals(comando)) {
             throw new MessageDeliveryException("Los clientes solo escuchan: no pueden enviar mensajes");
-        } else if (!StompCommand.DISCONNECT.equals(comando) && accessor.getUser() == null) {
+        } else if (!StompCommand.DISCONNECT.equals(comando) && !(accessor.getUser() instanceof Conectado)) {
             throw new MessageDeliveryException("Conexión sin sesión autenticada");
+        } else if (StompCommand.SUBSCRIBE.equals(comando)) {
+            // Se consulta de nuevo: su rol o su vehículo pudieron cambiar mientras se conectaba.
+            var usuario = usuarioActual(((Conectado) accessor.getUser()).jwt());
+            if (!LiveSessions.puedeEscuchar(usuario, accessor.getDestination())) {
+                throw new MessageDeliveryException("No tienes permiso para escuchar este tema");
+            }
         }
         return message;
     }
 
-    private Jwt autenticar(String cabecera) {
+    private Jwt decodificar(String cabecera) {
         if (cabecera == null || !cabecera.startsWith("Bearer ")) {
             throw new MessageDeliveryException("Falta el token: envía Authorization: Bearer <token> en CONNECT");
         }
         try {
-            var jwt = jwtDecoder.decode(cabecera.substring("Bearer ".length()));
-            currentUsers.from(jwt); // rechaza un token anulado, igual que la API REST
-            return jwt;
-        } catch (JwtException | AuthenticationException e) {
+            return jwtDecoder.decode(cabecera.substring("Bearer ".length()));
+        } catch (JwtException e) {
             throw new MessageDeliveryException("Token inválido o vencido");
+        }
+    }
+
+    // Rechaza un token anulado, igual que la API REST.
+    private CurrentUser usuarioActual(Jwt jwt) {
+        try {
+            return currentUsers.from(jwt);
+        } catch (AuthenticationException e) {
+            throw new MessageDeliveryException("Token inválido o vencido");
+        }
+    }
+
+    private record Conectado(Jwt jwt) implements Principal {
+        @Override
+        public String getName() {
+            return jwt.getSubject();
         }
     }
 }

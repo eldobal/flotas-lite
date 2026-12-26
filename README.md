@@ -93,7 +93,8 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | Admin |
 | `POST /api/alerts/acknowledge` | Marcar varias alertas como vistas (`{"ids": [...]}`, hasta 500) | Admin |
 | `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | Admin |
-| `/ws` (STOMP) | Temas `/topic/fleet` y `/topic/alerts`, solo lectura | JWT en CONNECT |
+| `/ws` (STOMP) | Toda la flota: `/topic/fleet` y `/topic/alerts`, solo lectura | Admin, JWT en CONNECT |
+| `/ws` (STOMP) | Un vehículo: `/topic/vehicles/{id}/positions` y `/topic/vehicles/{id}/alerts` | Admin; conductor, solo su vehículo |
 
 Hay dos roles: administrador (`ADMIN`) y conductor (`DRIVER`). Sin permiso, la API responde 403. Una ruta nueva es solo del administrador hasta que se abra en `SecurityConfig`.
 

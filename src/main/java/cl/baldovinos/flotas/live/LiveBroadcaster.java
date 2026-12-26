@@ -8,7 +8,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Envía posiciones y alertas a quien escucha. Solo después del commit: nadie recibe lo que no quedó guardado. */
+/**
+ * Envía posiciones y alertas a quien escucha: a los temas de toda la flota y al del vehículo, que es el que usa su conductor.
+ * Solo después del commit: nadie recibe lo que no quedó guardado.
+ */
 @Component
 class LiveBroadcaster {
 
@@ -24,12 +27,24 @@ class LiveBroadcaster {
     public void onPosicion(PositionRecordedEvent e) {
         var posicion = new Posicion(e.vehicleId(), e.plate(), e.lat(), e.lng(), e.speedKmh(), e.heading(),
                 e.recordedAt());
-        mensajes.convertAndSend("/topic/fleet", json.writeValueAsString(posicion));
+        var texto = json.writeValueAsString(posicion);
+        mensajes.convertAndSend("/topic/fleet", texto);
+        mensajes.convertAndSend(temaPosiciones(e.vehicleId()), texto);
     }
 
     @TransactionalEventListener
     public void onAlerta(AlertCreatedEvent e) {
-        mensajes.convertAndSend("/topic/alerts", json.writeValueAsString(e.alert()));
+        var texto = json.writeValueAsString(e.alert());
+        mensajes.convertAndSend("/topic/alerts", texto);
+        mensajes.convertAndSend(temaAlertas(e.alert().vehicleId()), texto);
+    }
+
+    static String temaPosiciones(long vehicleId) {
+        return "/topic/vehicles/" + vehicleId + "/positions";
+    }
+
+    static String temaAlertas(long vehicleId) {
+        return "/topic/vehicles/" + vehicleId + "/alerts";
     }
 
     record Posicion(long vehicleId, String plate, double lat, double lng, double speedKmh, double heading,

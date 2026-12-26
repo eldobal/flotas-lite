@@ -22,6 +22,8 @@ Para ver el cierre por token, usa un token que venza pronto (la prueba automáti
 
 Las alertas siguen el mismo camino, con `AlertCreatedEvent` y `/topic/alerts`.
 
+> **Desde la etapa 15**, esos dos temas son solo del administrador. Un conductor escucha `/topic/vehicles/{id}/positions` y `/topic/vehicles/{id}/alerts` de su vehículo; con cualquier otro tema, el servidor cierra la conexión.
+
 ## Lo que hay que entender
 
 **Solo se transmite lo confirmado.** Igual que las notificaciones de la etapa 6, el envío va después del commit. Si la transacción falla, nadie recibe una posición que no quedó guardada. El test `unaPosicionRevertidaNoSeEnvia` lo comprueba.
