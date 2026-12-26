@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,7 +34,7 @@ class AuthController {
         return auth.login(request.email(), request.password());
     }
 
-    @Operation(summary = "Renueva la sesión", description = "Entrega un par nuevo de tokens. El refresh token usado deja de servir a los 30 segundos, por si la respuesta se pierde y hay que reintentar. Trae el rol y el vehículo actuales: si el WebSocket se cierra, renueva antes de reconectar.")
+    @Operation(summary = "Renueva la sesión", description = "Entrega un par nuevo de tokens. El refresh token usado deja de servir a los 30 segundos, por si la respuesta se pierde y hay que reintentar. Trae el rol y el vehículo actuales.")
     @PostMapping("/refresh")
     LoginResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return auth.refresh(request.refreshToken());
@@ -44,6 +45,12 @@ class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void logout(@Valid @RequestBody RefreshRequest request) {
         auth.logout(request.refreshToken());
+    }
+
+    @Operation(summary = "Tu acceso actual", description = "Devuelve tu rol y tu vehículo de este momento. Consúltalo cada vez que conectes el WebSocket, antes de suscribirte.")
+    @GetMapping("/me")
+    AccessResponse me(@AuthenticationPrincipal CurrentUser usuario) {
+        return new AccessResponse(usuario.role(), usuario.vehicleId());
     }
 
     @Operation(summary = "Cambia tu clave", description = "Exige la clave actual. Cierra todas tus sesiones, también esta: hay que volver a iniciar sesión.")

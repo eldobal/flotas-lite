@@ -99,7 +99,9 @@ curl -s -X PUT localhost:8080/api/users/2 -H "Authorization: Bearer $ADMIN" -H '
 
 - Usa el `role` del login o de la renovación para decidir qué pantallas mostrar. Es solo comodidad: el permiso lo decide el servidor.
 - El administrador escucha `/topic/fleet` y `/topic/alerts`. El conductor, `/topic/vehicles/{vehicleId}/positions` y `/topic/vehicles/{vehicleId}/alerts`. Si `vehicleId` es `null`, no te suscribas a nada.
-- Si el WebSocket se cierra, llama a `/api/auth/refresh` **antes** de reconectar: su vehículo puede ser otro. Con el tema anterior, el servidor volvería a cerrar la conexión, una y otra vez.
+- En cada conexión del WebSocket, consulta `GET /api/auth/me` y suscríbete según la respuesta: su vehículo puede ser otro. Con el tema anterior, el servidor volvería a cerrar la conexión, una y otra vez.
+- Consúltalo **después** de conectar y antes de suscribirte. Si el acceso cambia más tarde, el servidor cierra la conexión y todo empieza de nuevo. Si lo consultaras antes de conectar, un cambio justo en medio podría pasar inadvertido.
+- No llames a `/api/auth/refresh` en cada reconexión, solo si el servidor rechaza el token. Con mala señal, la respuesta puede perderse; si la app reintenta con el mismo refresh token pasados 30 segundos, el servidor lo toma por robado y cierra la sesión.
 - Después de cambiar la clave, lleva al usuario al login.
 
 ## Para practicar

@@ -81,6 +81,7 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `POST /api/auth/login` | Iniciar sesión: entrega access token, refresh token, rol y vehículo | Público |
 | `POST /api/auth/refresh` | Cambiar un refresh token por un par nuevo | Público |
 | `POST /api/auth/logout` | Cerrar la sesión del refresh token | Público |
+| `GET /api/auth/me` | Consultar el rol y el vehículo propios en este momento | Admin y conductor |
 | `PUT /api/auth/password` | Cambiar la clave propia; exige la actual y cierra todas las sesiones | Admin y conductor |
 | `GET/POST /api/users` | Listar y crear usuarios | Admin |
 | `PUT /api/users/{id}` | Editar nombre, rol, vehículo y estado; los usuarios se desactivan, no se borran | Admin |
@@ -102,7 +103,7 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 
 Hay dos roles: administrador (`ADMIN`) y conductor (`DRIVER`). Sin permiso, la API responde 403. Una ruta nueva es solo del administrador hasta que se abra en `SecurityConfig`.
 
-Al cambiar la clave, el rol, el vehículo o el estado de un usuario se cierran sus conexiones WebSocket. Antes de reconectar, la app debe llamar a `/api/auth/refresh`: la respuesta trae el rol y el vehículo actuales. Si responde 401, hay que volver a iniciar sesión.
+Al cambiar la clave, el rol, el vehículo o el estado de un usuario se cierran sus conexiones WebSocket. La app vuelve a conectar, consulta `GET /api/auth/me` y se suscribe según la respuesta. Solo si el servidor rechaza su token llama a `/api/auth/refresh`; si eso también responde 401, hay que volver a iniciar sesión.
 
 **Salud y métricas:** en otro puerto, `http://localhost:8081/actuator/health` y `/actuator/prometheus`. No llevan autenticación: ese puerto no se publica en internet. Para guardar el historial y graficarlo con Prometheus en `http://localhost:9090`: `docker compose --profile metrics up -d --build`. Detalle en la [etapa 14](docs/etapa-14.md).
 

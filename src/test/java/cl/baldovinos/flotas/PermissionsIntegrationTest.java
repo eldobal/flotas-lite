@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -30,7 +32,7 @@ class PermissionsIntegrationTest extends IntegrationTest {
             "POST /api/auth/logout", "POST /api/telemetry", "POST /api/telemetry/batch");
     private static final Set<String> DEL_CONDUCTOR = Set.of("GET /api/vehicles", "GET /api/vehicles/{id}",
             "GET /api/vehicles/{id}/positions", "GET /api/vehicles/{id}/trips", "GET /api/alerts",
-            "PUT /api/auth/password");
+            "PUT /api/auth/password", "GET /api/auth/me");
 
     @Autowired
     JdbcClient jdbc;
@@ -121,6 +123,7 @@ class PermissionsIntegrationTest extends IntegrationTest {
     void cambiarElVehiculoAsignadoSeAplicaConElMismoToken() throws Exception {
         var token = conductor(propio);
         pedir(token, "/api/vehicles/" + propio).andExpect(status().isOk());
+        pedir(token, "/api/auth/me").andExpect(status().isOk()).andExpect(jsonPath("$.vehicleId").value(propio));
 
         var usuario = users.findByEmailIgnoreCase("conductor@flotas.dev").orElseThrow();
         jdbc.sql("UPDATE users SET vehicle_id = ? WHERE id = ?").param(ajeno).param(usuario.getId()).update();
@@ -128,6 +131,17 @@ class PermissionsIntegrationTest extends IntegrationTest {
 
         pedir(token, "/api/vehicles/" + propio).andExpect(status().isForbidden());
         pedir(token, "/api/vehicles/" + ajeno).andExpect(status().isOk());
+        pedir(token, "/api/auth/me").andExpect(jsonPath("$.vehicleId").value(ajeno));
+    }
+
+    @Test
+    void cadaUnoConsultaSuPropioAcceso() throws Exception {
+        // Comparación estricta: la respuesta no debe traer nada más.
+        pedir(conductor(null), "/api/auth/me").andExpect(status().isOk())
+                .andExpect(content().json("{\"role\":\"DRIVER\",\"vehicleId\":null}", JsonCompareMode.STRICT));
+        pedir(loginToken(), "/api/auth/me").andExpect(status().isOk())
+                .andExpect(content().json("{\"role\":\"ADMIN\",\"vehicleId\":null}", JsonCompareMode.STRICT));
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
     @Test
