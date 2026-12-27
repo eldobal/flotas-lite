@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgis/postgis:17-3.7@sha256:c4c424f996dad4a871e94ec161c8cebe9721e7654d5cef36a3d2b0b94be5d30a
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
     # La imagen oficial solo existe para amd64; en un Mac con chip Apple se ejecuta emulada.
     platform: linux/amd64
     environment:
