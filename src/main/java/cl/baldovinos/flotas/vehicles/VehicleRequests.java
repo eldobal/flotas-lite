@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.vehicles;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -16,24 +17,14 @@ public final class VehicleRequests {
     public record Create(
             @NotNull @Pattern(regexp = PLATE, message = PLATE_MESSAGE) String plate,
             @NotBlank @Size(max = 100) String name,
-            @NotNull @Positive Double speedLimitKmh) {
-
-        @jakarta.validation.constraints.AssertTrue(message = "debe ser un número finito entre 0 y 400 km/h")
-        public boolean isLimiteRazonable() {
-            return speedLimitKmh == null || (Double.isFinite(speedLimitKmh) && speedLimitKmh <= 400);
-        }
+            @NotNull @Positive @DecimalMax(value = "400", message = "debe ser de 400 km/h como máximo") Double speedLimitKmh) {
     }
 
     public record Update(
             @NotNull @Pattern(regexp = PLATE, message = PLATE_MESSAGE) String plate,
             @NotBlank @Size(max = 100) String name,
-            @NotNull @Positive Double speedLimitKmh,
+            @NotNull @Positive @DecimalMax(value = "400", message = "debe ser de 400 km/h como máximo") Double speedLimitKmh,
             @NotNull Boolean active) {
-
-        @jakarta.validation.constraints.AssertTrue(message = "debe ser un número finito entre 0 y 400 km/h")
-        public boolean isLimiteRazonable() {
-            return speedLimitKmh == null || (Double.isFinite(speedLimitKmh) && speedLimitKmh <= 400);
-        }
     }
 
     private VehicleRequests() {

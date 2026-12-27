@@ -27,7 +27,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -41,9 +40,6 @@ class AlertIntegrationTest extends IntegrationTest {
 
     @Autowired
     PlatformTransactionManager transactions;
-
-    @Autowired
-    JdbcClient jdbc;
 
     private String token;
     private String clave;
@@ -73,6 +69,20 @@ class AlertIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void elRuidoDelGpsEnElBordeNoRepiteAvisos() throws Exception {
+        crearGeocerca(true, true);
+        // Quieto sobre el borde norte (-33.4): unos metros a cada lado, a veces varias lecturas seguidas del mismo.
+        double[] metros = {-3, 5, 4, -5, 6, 8, 3, -4, -2, 7, 5, 9, -6, 4, 2};
+        for (double m : metros) {
+            lectura(-33.4 + m / 111_000, 0);
+        }
+        alertas("").andExpect(jsonPath("$[*].type", contains("GEOFENCE_ENTER")));
+
+        lectura(-33.4 + 60.0 / 111_000, 10); // a 60 metros: salió de verdad
+        alertas("").andExpect(jsonPath("$[*].type", contains("GEOFENCE_EXIT", "GEOFENCE_ENTER")));
+    }
+
+    @Test
     void cadaGeocercaDecideQueCrucesAvisa() throws Exception {
         crearGeocerca(false, true);
 
@@ -83,7 +93,7 @@ class AlertIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void elExcesoDeVelocidadAvisaSoloAlCruzarElLimite() throws Exception {
+    void elExcesoDeVelocidadAvisaUnaVezPorPlazo() throws Exception {
         lectura(FUERA, 60); // justo en el límite: no es exceso
         alertas("").andExpect(jsonPath("$.length()").value(0));
 
@@ -101,13 +111,32 @@ class AlertIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void unExcesoDespuesDelPlazoVuelveAAvisar() throws Exception {
-        lectura(FUERA, 82);
-        jdbc.sql("update alerts set created_at = now() - interval '10 minutes' where type = 'OVERSPEED'").update();
-
+    void unExcesoSostenidoVuelveAAvisarCada5Minutos() throws Exception {
+        lectura(FUERA, 61);
         lectura(FUERA, 50);
-        lectura(FUERA, 75);
-        alertas("").andExpect(jsonPath("$.length()").value(2));
+        for (int i = 0; i < 4; i++) {
+            lectura(FUERA, 150); // sin bajar del límite, hasta cumplir 5 minutos del primer aviso
+        }
+
+        alertas("").andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].message").value("AL-0001 va a 150,0 km/h (límite 60,0)"));
+    }
+
+    @Test
+    void unLoteAtrasadoAvisaCadaExcesoConLaHoraEnQuePaso() throws Exception {
+        crearGeocerca(true, true);
+        var lecturas = """
+                {"readings":[
+                  {"lat":-33.60,"lng":-70.65,"speedKmh":100,"heading":0,"recordedAt":"2026-12-22T10:00:00Z"},
+                  {"lat":-33.45,"lng":-70.65,"speedKmh":10,"heading":0,"recordedAt":"2026-12-22T11:00:00Z"},
+                  {"lat":-33.45,"lng":-70.65,"speedKmh":130,"heading":0,"recordedAt":"2026-12-22T12:00:00Z"}]}
+                """;
+        mvc.perform(post("/api/telemetry/batch").header("X-Device-Key", clave)
+                .contentType(MediaType.APPLICATION_JSON).content(lecturas)).andExpect(status().isCreated());
+
+        alertas("").andExpect(jsonPath("$[*].type", contains("OVERSPEED", "GEOFENCE_ENTER", "OVERSPEED")))
+                .andExpect(jsonPath("$[*].occurredAt",
+                        contains("2026-12-22T12:00:00Z", "2026-12-22T11:00:00Z", "2026-12-22T10:00:00Z")));
     }
 
     @Test
@@ -202,7 +231,7 @@ class AlertIntegrationTest extends IntegrationTest {
 
     private static AlertCreatedEvent evento(String mensaje) {
         return new AlertCreatedEvent(new AlertResponse(1L, Alert.Type.OVERSPEED, 1, null, mensaje, 0, 0,
-                Instant.now(), null));
+                Instant.now(), Instant.now(), null));
     }
 
     private void lectura(double lat, double velocidad) throws Exception {

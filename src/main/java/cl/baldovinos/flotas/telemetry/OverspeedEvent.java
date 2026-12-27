@@ -1,5 +1,8 @@
 package cl.baldovinos.flotas.telemetry;
 
-/** El vehículo acaba de superar su límite. No se repite mientras siga por encima. */
-public record OverspeedEvent(long vehicleId, double speedKmh, double limitKmh, double lat, double lng) {
+import java.time.Instant;
+
+/** Una lectura por encima del límite. Llega una por cada lectura: AlertService decide cada cuánto avisar. */
+public record OverspeedEvent(long vehicleId, double speedKmh, double limitKmh, double lat, double lng,
+        Instant recordedAt) {
 }

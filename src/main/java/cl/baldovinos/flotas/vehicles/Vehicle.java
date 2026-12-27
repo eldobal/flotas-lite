@@ -24,6 +24,7 @@ public class Vehicle {
     private String deviceKeyHash;
     private double speedLimitKmh;
     private boolean active = true;
+    private Instant reactivatedAt; // vacío si nunca estuvo desactivado
 
     // Vacíos hasta que el GPS envíe su primera lectura (etapa 4).
     private Double lastLat;
@@ -49,6 +50,9 @@ public class Vehicle {
         this.plate = plate;
         this.name = name;
         this.speedLimitKmh = speedLimitKmh;
+        if (active && !this.active) {
+            reactivatedAt = Instant.now();
+        }
         this.active = active;
     }
 
@@ -66,6 +70,7 @@ public class Vehicle {
     public String getName() { return name; }
     public double getSpeedLimitKmh() { return speedLimitKmh; }
     public boolean isActive() { return active; }
+    public Instant getReactivatedAt() { return reactivatedAt; }
     public Double getLastLat() { return lastLat; }
     public Double getLastLng() { return lastLng; }
     public Double getLastSpeedKmh() { return lastSpeedKmh; }

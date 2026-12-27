@@ -1,6 +1,5 @@
 package cl.baldovinos.flotas.auth;
 
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,11 +14,6 @@ public final class UserRequests {
             @NewPassword String password,
             @NotNull Role role,
             Long vehicleId) {
-
-        @AssertTrue(message = "solo un conductor puede tener un vehículo asignado")
-        public boolean isVehiculoSoloDeConductor() {
-            return vehicleId == null || role != Role.ADMIN;
-        }
     }
 
     public record Update(
@@ -27,11 +21,6 @@ public final class UserRequests {
             @NotNull Role role,
             Long vehicleId,
             @NotNull Boolean active) {
-
-        @AssertTrue(message = "solo un conductor puede tener un vehículo asignado")
-        public boolean isVehiculoSoloDeConductor() {
-            return vehicleId == null || role != Role.ADMIN;
-        }
     }
 
     public record ResetPassword(@NewPassword String password) {

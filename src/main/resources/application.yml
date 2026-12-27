@@ -21,6 +21,10 @@ spring:
     # Obliga a cargar los datos dentro del servicio, no mientras se arma la respuesta HTTP.
     open-in-view: false
 
+springdoc:
+  # Varios módulos tienen un record Create: con el nombre corto, Swagger mostraba los campos de uno en todos.
+  use-fqn: true
+
 management:
   server:
     # Puerto aparte y sin autenticación: no publicarlo en internet.

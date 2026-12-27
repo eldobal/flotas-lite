@@ -23,8 +23,8 @@ class AlertNotifier {
     private final List<NotificationPort> canales;
     private final Duration pausa;
     private final MeterRegistry registry;
-    // Una entrada por vehículo y tipo: el tamaño lo limita la flota.
-    private final Map<String, Instant> ultimos = new ConcurrentHashMap<>();
+    // Una entrada por canal, vehículo y tipo: el tamaño lo limita la flota.
+    private final Map<Freno, Instant> ultimos = new ConcurrentHashMap<>();
 
     AlertNotifier(List<NotificationPort> canales, @Value("${app.notifications.cooldown}") Duration pausa,
             MeterRegistry registry) {
@@ -37,9 +37,10 @@ class AlertNotifier {
     @TransactionalEventListener
     public void onAlertCreated(AlertCreatedEvent event) {
         var alerta = event.alert();
-        boolean frenado = !permitir(alerta);
         for (var canal : canales) {
-            if (frenado && canal.limitado()) {
+            var freno = new Freno(canal, alerta.vehicleId(), alerta.type());
+            var ahora = Instant.now();
+            if (canal.limitado() && !permitir(freno, ahora)) {
                 contar(canal, "frenado");
                 continue;
             }
@@ -48,6 +49,8 @@ class AlertNotifier {
                 contar(canal, "enviado");
             } catch (RuntimeException e) {
                 contar(canal, "fallido");
+                // No llegó a nadie: el próximo aviso igual debe intentarlo.
+                ultimos.remove(freno, ahora);
                 // Un canal caído no debe dejar sin aviso a los demás.
                 log.warn("Falló el aviso por {}: {}", canal.getClass().getSimpleName(), e.getMessage());
             }
@@ -58,10 +61,9 @@ class AlertNotifier {
         registry.counter("flotas.avisos", "canal", canal.getClass().getSimpleName(), "resultado", resultado).increment();
     }
 
-    private boolean permitir(AlertResponse alerta) {
-        var ahora = Instant.now();
+    private boolean permitir(Freno freno, Instant ahora) {
         var permitido = new AtomicBoolean();
-        ultimos.compute(alerta.vehicleId() + ":" + alerta.type(), (clave, antes) -> {
+        ultimos.compute(freno, (clave, antes) -> {
             if (antes != null && antes.plus(pausa).isAfter(ahora)) {
                 return antes;
             }
@@ -69,5 +71,8 @@ class AlertNotifier {
             return ahora;
         });
         return permitido.get();
+    }
+
+    private record Freno(NotificationPort canal, long vehicleId, Alert.Type tipo) {
     }
 }

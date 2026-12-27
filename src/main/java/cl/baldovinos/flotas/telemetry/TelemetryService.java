@@ -1,6 +1,7 @@
 package cl.baldovinos.flotas.telemetry;
 
 import cl.baldovinos.flotas.common.InvalidDeviceKeyException;
+import cl.baldovinos.flotas.common.InvalidFieldException;
 import cl.baldovinos.flotas.common.NotFoundException;
 import cl.baldovinos.flotas.geofences.GeofenceService;
 import cl.baldovinos.flotas.telemetry.TelemetryResponses.PositionView;
@@ -83,11 +84,9 @@ public class TelemetryService {
                     request.lng(), request.speedKmh(), request.heading(), at));
             geofences.track(vehicle.getId(), request.lat(), request.lng(), at);
             var limit = vehicle.getSpeedLimitKmh();
-            // vehicle se leyó antes de actualizar: aún tiene la velocidad anterior (null en la primera lectura).
-            var wasOver = vehicle.getLastSpeedKmh() != null && vehicle.getLastSpeedKmh() > limit;
-            if (!wasOver && request.speedKmh() > limit) {
+            if (request.speedKmh() > limit) {
                 events.publishEvent(new OverspeedEvent(vehicle.getId(), request.speedKmh(), limit,
-                        request.lat(), request.lng()));
+                        request.lat(), request.lng(), at));
             }
         }
         events.publishEvent(new ReadingReceivedEvent(true));
@@ -96,6 +95,9 @@ public class TelemetryService {
 
     /** Todo o nada. De la más antigua a la más nueva, para que geocercas y excesos ocurran en orden. Devuelve cuántas eran nuevas. */
     public int ingestBatch(String deviceKey, List<TelemetryRequest> readings) {
+        if (readings.stream().anyMatch(r -> r.recordedAt() == null)) {
+            throw new InvalidFieldException("readings", "cada lectura debe traer recordedAt");
+        }
         int nuevas = 0;
         for (var r : readings.stream().sorted(Comparator.comparing(TelemetryRequest::recordedAt)).toList()) {
             if (ingest(deviceKey, r).nueva()) {
@@ -112,7 +114,6 @@ public class TelemetryService {
         log.info("Retención: {} posiciones borradas", positions.deleteOlderThan(Instant.now().minus(retencion)));
     }
 
-    /** Del más nuevo al más antiguo. from, to y el cursor (before, beforeId) son opcionales. */
     /** Viajes y paradas del rango; por defecto, las últimas 24 horas. */
     @Transactional(readOnly = true)
     public Trips.Summary trips(long vehicleId, Instant from, Instant to) {
@@ -127,6 +128,7 @@ public class TelemetryService {
         return Trips.of(positions.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicleId, desde, hasta));
     }
 
+    /** Del más nuevo al más antiguo. from, to y el cursor (before, beforeId) son opcionales. */
     @Transactional(readOnly = true)
     public List<PositionView> history(long vehicleId, Instant from, Instant to, Instant before, Long beforeId,
             int limit) {

@@ -28,27 +28,32 @@ public class Alert {
     private String message;
     private double lat;
     private double lng;
-    private Instant createdAt = Instant.now();
+    private Instant occurredAt; // cuándo pasó, según el GPS
+    private Instant createdAt = Instant.now(); // cuándo se registró
     private Instant acknowledgedAt;
 
     protected Alert() {
         // JPA necesita un constructor vacío.
     }
 
-    public Alert(Type type, long vehicleId, Long geofenceId, String message, double lat, double lng) {
+    public Alert(Type type, long vehicleId, Long geofenceId, String message, double lat, double lng,
+            Instant occurredAt) {
         this.type = type;
         this.vehicleId = vehicleId;
         this.geofenceId = geofenceId;
         this.message = message;
         this.lat = lat;
         this.lng = lng;
+        this.occurredAt = occurredAt;
     }
 
-    /** Repetirlo no cambia la hora original. */
-    public void acknowledge() {
-        if (acknowledgedAt == null) {
-            acknowledgedAt = Instant.now();
+    /** Repetirlo no cambia la hora original. Devuelve false si ya estaba reconocida. */
+    public boolean acknowledge() {
+        if (acknowledgedAt != null) {
+            return false;
         }
+        acknowledgedAt = Instant.now();
+        return true;
     }
 
     public Long getId() { return id; }
@@ -58,6 +63,7 @@ public class Alert {
     public String getMessage() { return message; }
     public double getLat() { return lat; }
     public double getLng() { return lng; }
+    public Instant getOccurredAt() { return occurredAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getAcknowledgedAt() { return acknowledgedAt; }
 }

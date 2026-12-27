@@ -90,7 +90,7 @@ class UserIntegrationTest extends IntegrationTest {
         }
         enviar(admin, HttpMethod.POST, "/api/users", crear(correo, NUEVA, "ADMIN", vehiculo))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.vehiculoSoloDeConductor").exists());
+                .andExpect(jsonPath("$.errors.vehicleId").exists());
         enviar(admin, HttpMethod.POST, "/api/users", crear(correo, NUEVA, "JEFE", null))
                 .andExpect(status().isBadRequest());
         enviar(admin, HttpMethod.POST, "/api/users", "{}").andExpect(status().isBadRequest())

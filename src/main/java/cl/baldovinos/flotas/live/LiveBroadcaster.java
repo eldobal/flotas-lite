@@ -1,6 +1,8 @@
 package cl.baldovinos.flotas.live;
 
+import cl.baldovinos.flotas.alerts.AlertAcknowledgedEvent;
 import cl.baldovinos.flotas.alerts.AlertCreatedEvent;
+import cl.baldovinos.flotas.alerts.AlertResponse;
 import cl.baldovinos.flotas.telemetry.PositionRecordedEvent;
 import java.time.Instant;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -34,9 +36,19 @@ class LiveBroadcaster {
 
     @TransactionalEventListener
     public void onAlerta(AlertCreatedEvent e) {
-        var texto = json.writeValueAsString(e.alert());
+        enviar(e.alert());
+    }
+
+    /** La misma alerta por el mismo tema, ahora con acknowledgedAt: quien la mostraba la reemplaza por su id. */
+    @TransactionalEventListener
+    public void onReconocida(AlertAcknowledgedEvent e) {
+        enviar(e.alert());
+    }
+
+    private void enviar(AlertResponse alerta) {
+        var texto = json.writeValueAsString(alerta);
         mensajes.convertAndSend("/topic/alerts", texto);
-        mensajes.convertAndSend(temaAlertas(e.alert().vehicleId()), texto);
+        mensajes.convertAndSend(temaAlertas(alerta.vehicleId()), texto);
     }
 
     static String temaPosiciones(long vehicleId) {

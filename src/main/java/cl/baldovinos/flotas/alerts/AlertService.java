@@ -55,13 +55,13 @@ public class AlertService {
             case ENTER -> {
                 if (geofence.alertOnEnter()) {
                     save(new Alert(Alert.Type.GEOFENCE_ENTER, e.vehicleId(), e.geofenceId(),
-                            plate + " entró a " + geofence.name(), e.lat(), e.lng()));
+                            plate + " entró a " + geofence.name(), e.lat(), e.lng(), e.recordedAt()));
                 }
             }
             case EXIT -> {
                 if (geofence.alertOnExit()) {
                     save(new Alert(Alert.Type.GEOFENCE_EXIT, e.vehicleId(), e.geofenceId(),
-                            plate + " salió de " + geofence.name(), e.lat(), e.lng()));
+                            plate + " salió de " + geofence.name(), e.lat(), e.lng(), e.recordedAt()));
                 }
             }
         }
@@ -69,14 +69,15 @@ public class AlertService {
 
     @EventListener
     public void onOverspeed(OverspeedEvent e) {
-        // Un vehículo que oscila en torno a su límite cruza muchas veces: con un plazo, un solo aviso por tanda.
-        if (alerts.existsByVehicleIdAndTypeAndCreatedAtAfter(e.vehicleId(), Alert.Type.OVERSPEED,
-                Instant.now().minus(PLAZO_ENTRE_EXCESOS))) {
+        // Llega uno por cada lectura con exceso: con un plazo, un aviso cada 5 minutos mientras siga.
+        // El plazo usa la hora del GPS: un lote atrasado trae excesos de horas distintas.
+        if (alerts.existsByVehicleIdAndTypeAndOccurredAtAfter(e.vehicleId(), Alert.Type.OVERSPEED,
+                e.recordedAt().minus(PLAZO_ENTRE_EXCESOS))) {
             return;
         }
         var message = String.format(CHILE, "%s va a %.1f km/h (límite %.1f)",
                 vehicles.get(e.vehicleId()).plate(), e.speedKmh(), e.limitKmh());
-        save(new Alert(Alert.Type.OVERSPEED, e.vehicleId(), null, message, e.lat(), e.lng()));
+        save(new Alert(Alert.Type.OVERSPEED, e.vehicleId(), null, message, e.lat(), e.lng(), e.recordedAt()));
     }
 
     // La primera revisión espera el mismo plazo: al arrancar, ningún GPS ha tenido tiempo de reportar.
@@ -87,9 +88,11 @@ public class AlertService {
 
     public void revisarSenal(Instant ahora) {
         for (var v : alerts.findSilentVehicles(ahora.minus(sinSenalTras))) {
-            var minutos = Duration.between(v.getLastRecordedAt(), ahora).toMinutes();
+            var desde = v.getReactivatedAt() != null && v.getReactivatedAt().isAfter(v.getLastRecordedAt())
+                    ? v.getReactivatedAt() : v.getLastRecordedAt();
+            var minutos = Duration.between(desde, ahora).toMinutes();
             save(new Alert(Alert.Type.NO_SIGNAL, v.getId(), null,
-                    v.getPlate() + " sin señal hace " + minutos + " min", v.getLastLat(), v.getLastLng()));
+                    v.getPlate() + " sin señal hace " + minutos + " min", v.getLastLat(), v.getLastLng(), ahora));
         }
     }
 
@@ -108,16 +111,23 @@ public class AlertService {
 
     public AlertResponse acknowledge(long id) {
         var alert = alerts.findById(id).orElseThrow(() -> new NotFoundException("No existe la alerta " + id));
-        alert.acknowledge(); // Hibernate guarda el cambio al cerrar la transacción.
-        return AlertResponse.from(alert);
+        return reconocer(alert);
     }
 
     /** Los ids que no existen se ignoran. Las ya reconocidas conservan su hora. */
     public List<AlertResponse> acknowledgeAll(List<Long> ids) {
         return alerts.findAllById(ids).stream()
-                .peek(Alert::acknowledge)
-                .map(AlertResponse::from)
+                .map(this::reconocer)
                 .toList();
+    }
+
+    private AlertResponse reconocer(Alert alert) {
+        boolean cambio = alert.acknowledge(); // Hibernate guarda el cambio al cerrar la transacción.
+        var respuesta = AlertResponse.from(alert);
+        if (cambio) {
+            events.publishEvent(new AlertAcknowledgedEvent(respuesta));
+        }
+        return respuesta;
     }
 
     private void save(Alert alert) {

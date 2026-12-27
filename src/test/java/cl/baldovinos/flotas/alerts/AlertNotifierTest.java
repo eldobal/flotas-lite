@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 class AlertNotifierTest {
@@ -27,7 +28,7 @@ class AlertNotifierTest {
 
     private static AlertCreatedEvent alerta(long vehiculo, Alert.Type tipo) {
         return new AlertCreatedEvent(
-                new AlertResponse(1L, tipo, vehiculo, null, "aviso", 0, 0, Instant.now(), null));
+                new AlertResponse(1L, tipo, vehiculo, null, "aviso", 0, 0, Instant.now(), Instant.now(), null));
     }
 
     @Test
@@ -56,6 +57,26 @@ class AlertNotifierTest {
 
         assertThat(limitado).hasSize(1);
         assertThat(avisos("fallido")).isEqualTo(1);
+    }
+
+    @Test
+    void unEnvioFallidoNoFrenaElSiguiente() {
+        var caido = new AtomicBoolean(true);
+        NotificationPort correo = a -> {
+            if (caido.get()) {
+                throw new IllegalStateException("SMTP caído");
+            }
+            limitado.add(a);
+        };
+        var avisos = new AlertNotifier(List.of(correo), Duration.ofMinutes(15), registry);
+
+        avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+        caido.set(false);
+        avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+        avisos.onAlertCreated(alerta(1, Alert.Type.OVERSPEED));
+
+        assertThat(limitado).hasSize(1);
+        assertThat(avisos("frenado")).isEqualTo(1);
     }
 
     private double avisos(String resultado) {

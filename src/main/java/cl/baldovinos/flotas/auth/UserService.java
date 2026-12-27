@@ -37,6 +37,7 @@ public class UserService {
     }
 
     public UserResponse create(UserRequests.Create request) {
+        exigirVehiculoSoloDeConductor(request.role(), request.vehicleId());
         var nombre = request.name().strip();
         var usuario = new User(request.email(), passwords.encode(request.password()), nombre, request.role());
         usuario.update(nombre, request.role(), request.vehicleId(), true);
@@ -44,6 +45,7 @@ public class UserService {
     }
 
     public UserResponse update(CurrentUser actor, long id, UserRequests.Update request) {
+        exigirVehiculoSoloDeConductor(request.role(), request.vehicleId());
         // Las ediciones van de a una: si dos administradores se quitan el rol a la vez, el segundo ya no lo tiene aquí.
         if (users.lockActiveAdmins().stream().noneMatch(a -> a.getId() == actor.id())) {
             throw new AccessDeniedException("Ya no es administrador");
@@ -70,21 +72,27 @@ public class UserService {
         cambiarClave(find(id), nueva);
     }
 
-    public void changeOwnPassword(CurrentUser actor, UserRequests.ChangePassword request) {
+    public void changeOwnPassword(CurrentUser actor, UserRequests.ChangePassword request, String ip) {
         var usuario = find(actor.id());
         // El mismo contador del login: un token robado no sirve para adivinar la clave.
-        limiter.verificar(usuario.getEmail());
+        limiter.verificar(usuario.getEmail(), ip);
         if (!passwords.matches(request.currentPassword(), usuario.getPasswordHash())) {
-            limiter.fallo(usuario.getEmail());
+            limiter.fallo(usuario.getEmail(), ip);
             // 400 y no 401: con un 401 la app renueva el token y reintenta, y gastaría dos intentos.
             throw new InvalidFieldException("currentPassword", "no es tu clave actual");
         }
         cambiarClave(usuario, request.newPassword());
     }
 
+    private static void exigirVehiculoSoloDeConductor(Role role, Long vehicleId) {
+        if (role == Role.ADMIN && vehicleId != null) {
+            throw new InvalidFieldException("vehicleId", "solo un conductor puede tener un vehículo asignado");
+        }
+    }
+
     private void cambiarClave(User usuario, String nueva) {
         usuario.changePassword(passwords.encode(nueva));
-        limiter.exito(usuario.getEmail()); // si estaba bloqueado por intentos fallidos, entra ya con la nueva
+        limiter.olvidar(usuario.getEmail()); // si estaba bloqueado por intentos fallidos, entra ya con la nueva
         events.publishEvent(new AccessChangedEvent(usuario.getId()));
     }
 

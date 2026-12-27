@@ -4,6 +4,7 @@ import cl.baldovinos.flotas.common.InvalidAreaException;
 import cl.baldovinos.flotas.common.NotFoundException;
 import cl.baldovinos.flotas.geofences.GeofenceTransitionEvent.Type;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class GeofenceService {
 
     private static final Logger log = LoggerFactory.getLogger(GeofenceService.class);
+
+    // Algo más que el error habitual de un GPS.
+    private static final double MARGEN_SALIDA_M = 30;
 
     private final GeofenceRepository geofences;
     private final ApplicationEventPublisher events;
@@ -65,8 +69,13 @@ public class GeofenceService {
      * Debe llamarse con la fila del vehículo ya bloqueada, para que dos lecturas simultáneas no detecten el mismo cruce.
      */
     public void track(long vehicleId, double lat, double lng, Instant recordedAt) {
-        var changes = GeofenceTransitions.between(
-                geofences.findInside(vehicleId), geofences.findActiveContaining(lat, lng));
+        var before = geofences.findInside(vehicleId);
+        var now = new HashSet<>(geofences.findActiveContaining(lat, lng));
+        if (!now.containsAll(before)) {
+            // Quieto junto al borde, el ruido del GPS lo pone dentro y fuera: sale solo al alejarse.
+            now.addAll(geofences.findInsideWithin(vehicleId, lat, lng, MARGEN_SALIDA_M));
+        }
+        var changes = GeofenceTransitions.between(before, now);
         for (var id : changes.entered()) {
             geofences.addInside(vehicleId, id);
             publish(new GeofenceTransitionEvent(Type.ENTER, vehicleId, id, lat, lng, recordedAt));

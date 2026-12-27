@@ -97,6 +97,20 @@ class GeofenceRepository {
                 .query(Long.class).set();
     }
 
+    /** De las geocercas donde estaba, las activas que siguen a menos de esos metros del punto. */
+    Set<Long> findInsideWithin(long vehicleId, double lat, double lng, double meters) {
+        return jdbc.sql("""
+                select g.id from vehicle_inside_geofences v join geofences g on g.id = v.geofence_id
+                 where v.vehicle_id = :vehicleId and g.active
+                   and ST_DWithin(cast(g.area as geography), cast(ST_SetSRID(ST_MakePoint(:lng, :lat), 4326) as geography), :meters)
+                """)
+                .param("vehicleId", vehicleId)
+                .param("lng", lng)
+                .param("lat", lat)
+                .param("meters", meters)
+                .query(Long.class).set();
+    }
+
     void addInside(long vehicleId, long geofenceId) {
         jdbc.sql("insert into vehicle_inside_geofences (vehicle_id, geofence_id) values (:vehicleId, :geofenceId)")
                 .param("vehicleId", vehicleId).param("geofenceId", geofenceId).update();

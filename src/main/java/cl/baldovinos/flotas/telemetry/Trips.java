@@ -11,6 +11,7 @@ public final class Trips {
     private static final double DETENIDO_KMH = 3;
     private static final Duration PARADA = Duration.ofMinutes(5);
     private static final Duration SILENCIO = Duration.ofMinutes(10);
+    private static final double MISMO_LUGAR_KM = 0.1;
 
     public record Point(Instant recordedAt, double lat, double lng, double speedKmh) {
         boolean detenido() {
@@ -38,15 +39,7 @@ public final class Trips {
                 agregarViaje(viajes, puntos.subList(inicio, i));
                 inicio = i;
             }
-            if (!puntos.get(i).detenido()) {
-                i++;
-                continue;
-            }
-            int fin = i;
-            while (fin + 1 < puntos.size() && puntos.get(fin + 1).detenido()
-                    && !silencio(puntos.get(fin), puntos.get(fin + 1))) {
-                fin++;
-            }
+            int fin = finDeLaDetencion(puntos, i);
             var primero = puntos.get(i);
             var ultimo = puntos.get(fin);
             if (Duration.between(primero.recordedAt(), ultimo.recordedAt()).compareTo(PARADA) >= 0) {
@@ -58,6 +51,28 @@ public final class Trips {
         }
         agregarViaje(viajes, puntos.subList(inicio, puntos.size()));
         return new Summary(viajes.stream().mapToDouble(Trip::distanceKm).sum(), viajes, paradas);
+    }
+
+    /**
+     * Último punto en que seguía detenido en el mismo lugar que el punto i; el propio i si no se detuvo ahí.
+     * Una lectura suelta con velocidad no la corta si no se alejó. Un silencio sin cambiar de lugar es estar
+     * detenido: el GPS se apaga al estacionar.
+     */
+    private static int finDeLaDetencion(List<Point> puntos, int i) {
+        var lugar = puntos.get(i);
+        boolean detenido = lugar.detenido();
+        int fin = i;
+        for (int j = i + 1; j < puntos.size() && distanciaKm(lugar, puntos.get(j)) < MISMO_LUGAR_KM; j++) {
+            boolean callado = silencio(puntos.get(j - 1), puntos.get(j));
+            if (!detenido && !callado) {
+                break; // venía en movimiento: la detención empieza, si acaso, en un punto posterior
+            }
+            detenido = true;
+            if (callado || puntos.get(j).detenido()) {
+                fin = j;
+            }
+        }
+        return fin;
     }
 
     private static boolean silencio(Point a, Point b) {
@@ -77,6 +92,9 @@ public final class Trips {
             if (i > 0 && !(p.detenido() && tramo.get(i - 1).detenido())) {
                 km += distanciaKm(tramo.get(i - 1), p);
             }
+        }
+        if (km < MISMO_LUGAR_KM) {
+            return; // ruido del GPS: no fue a ninguna parte
         }
         viajes.add(new Trip(tramo.getFirst().recordedAt(), tramo.getLast().recordedAt(), km, max));
     }

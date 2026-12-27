@@ -87,6 +87,24 @@ class SchemaIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void laMigracionV9ConservaLaHoraDeLasAlertasAnteriores() {
+        // Vuelve al esquema anterior a V9. PostgreSQL lo deshace al terminar el test.
+        jdbc.sql("ALTER TABLE alerts DROP COLUMN occurred_at").update(); // se lleva su índice
+        jdbc.sql("ALTER TABLE vehicles DROP COLUMN reactivated_at").update();
+        long id = vehiculo("SQ-0004", "d");
+        jdbc.sql("""
+                INSERT INTO alerts (type, vehicle_id, message, lat, lng, created_at)
+                VALUES ('OVERSPEED', ?, 'x', 0, 0, '2026-12-01T10:00:00Z')
+                """).param(id).update();
+
+        ScriptUtils.executeSqlScript(DataSourceUtils.getConnection(dataSource),
+                new ClassPathResource("db/migration/V9__hora_de_las_alertas.sql"));
+
+        assertThat(jdbc.sql("SELECT occurred_at = created_at FROM alerts WHERE vehicle_id = ?").param(id)
+                .query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
     void unAdministradorNoPuedeTenerVehiculoAsignado() {
         long id = vehiculo("SQ-0003", "c");
         var insertar = "INSERT INTO users (email, password_hash, name, role, vehicle_id) VALUES (?, 'x', 'X', ?, ?)";

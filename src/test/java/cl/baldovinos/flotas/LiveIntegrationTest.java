@@ -1,6 +1,7 @@
 package cl.baldovinos.flotas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,6 +29,7 @@ import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.context.transaction.BeforeTransaction;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -142,6 +144,33 @@ class LiveIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void reconocerUnaAlertaSeAvisaEnVivoUnaSolaVez() throws Exception {
+        long id = transaccionNueva().execute(tx -> jdbc.sql("""
+                INSERT INTO alerts (type, vehicle_id, message, lat, lng) VALUES ('OVERSPEED', ?, 'rápido', 0, 0)
+                RETURNING id
+                """).param(propio).query(Long.class).single());
+        try {
+            var sesion = conectar(tokenDelConductor());
+            var alertas = suscribir(sesion, "/topic/vehicles/" + propio + "/alerts");
+            assertThat(primerMensaje(alertas, alerta(propio, "lista"))).isNotNull();
+
+            reconocer(id);
+            reconocer(id); // ya estaba reconocida: no se repite
+            publicar(alerta(propio, "fin"), false);
+
+            assertThat(hasta(alertas, "fin")).filteredOn(m -> m.contains("rápido")).singleElement().asString()
+                    .contains("\"id\":" + id).doesNotContain("\"acknowledgedAt\":null");
+            sesion.disconnect();
+        } finally {
+            enOtraTransaccion(() -> jdbc.sql("DELETE FROM alerts WHERE id = ?").param(id).update());
+        }
+    }
+
+    private void reconocer(long id) {
+        enviar(post("/api/alerts/" + id + "/acknowledge"));
+    }
+
+    @Test
     void elConductorNoPuedeEscucharOtrosTemasNiUsarComodines() throws Exception {
         for (var tema : List.of("/topic/fleet", "/topic/alerts", "/topic/**", "/topic/vehicles/**",
                 "/topic/vehicles/*/positions", "/topic/vehicles/" + propio + "/*",
@@ -198,13 +227,17 @@ class LiveIntegrationTest extends IntegrationTest {
         assertThat(seCierra(otra)).as("cambio de clave").isTrue();
     }
 
-    /** Hace el PUT como administrador en una transacción que confirma: la del test se revierte y no avisaría. */
     private void poner(String ruta, String json) {
+        enviar(put(ruta).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    /** Envía como administrador en una transacción que confirma: la del test se revierte y no avisaría. */
+    private void enviar(MockHttpServletRequestBuilder peticion) {
         var token = firmar(claims(Instant.now(), Instant.now().plusSeconds(600)).build());
         enOtraTransaccion(() -> {
             try {
-                mvc.perform(put(ruta).header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().is2xxSuccessful());
+                mvc.perform(peticion.header("Authorization", "Bearer " + token))
+                        .andExpect(status().is2xxSuccessful());
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
@@ -242,7 +275,7 @@ class LiveIntegrationTest extends IntegrationTest {
 
     private static AlertCreatedEvent alerta(long vehiculo, String mensaje) {
         return new AlertCreatedEvent(new AlertResponse(1L, Alert.Type.OVERSPEED, vehiculo, null, mensaje,
-                -33.45, -70.65, HORA, null));
+                -33.45, -70.65, HORA, HORA, null));
     }
 
     private static PositionRecordedEvent posicion(String placa) {

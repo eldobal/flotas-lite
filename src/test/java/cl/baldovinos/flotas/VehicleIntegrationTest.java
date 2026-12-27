@@ -122,7 +122,7 @@ class VehicleIntegrationTest extends IntegrationTest {
         send(post("/api/vehicles"),
                 "{\"plate\":\"INF-0001\",\"name\":\"Prueba\",\"speedLimitKmh\":1e999}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.limiteRazonable").exists());
+                .andExpect(jsonPath("$.errors.speedLimitKmh").exists());
     }
 
     @Test

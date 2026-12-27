@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,17 +10,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import cl.baldovinos.flotas.auth.Role;
 import cl.baldovinos.flotas.auth.User;
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import javax.crypto.spec.SecretKeySpec;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 
 class AuthIntegrationTest extends IntegrationTest {
+
+    @LocalServerPort
+    int port;
 
     @Test
     void loginDevuelveUnTokenYAceptaElCorreoEnMayusculas() throws Exception {
@@ -72,7 +83,9 @@ class AuthIntegrationTest extends IntegrationTest {
 
     @Test
     void laDocumentacionDeLaApiEsPublica() throws Exception {
-        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas['cl.baldovinos.flotas.auth.UserRequests.Create'].properties.email").exists())
+                .andExpect(jsonPath("$.components.schemas['cl.baldovinos.flotas.geofences.GeofenceRequests.Create'].properties.area").exists());
     }
 
     @Test
@@ -91,6 +104,23 @@ class AuthIntegrationTest extends IntegrationTest {
         var grande = "{\"email\":\"a@flotas.dev\",\"password\":\"" + "a".repeat(70_000) + "\"}";
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(grande))
                 .andExpect(status().isPayloadTooLarge());
+    }
+
+    @Test
+    void sinDeclararElTamanoTambienSeLimitaElCuerpo() throws Exception {
+        // Por el puerto real: solo un cliente de verdad envía un cuerpo sin Content-Length.
+        assertThat(enviarSinTamano("{\"readings\":[" + "{},".repeat(30_000) + "{}]}")).isEqualTo(413);
+        assertThat(enviarSinTamano("{\"lat\":-33.4,\"lng\":-70.6,\"speedKmh\":1,\"heading\":0}")).isEqualTo(401);
+    }
+
+    private int enviarSinTamano(String json) throws Exception {
+        try (var cliente = HttpClient.newHttpClient()) {
+            var ruta = json.contains("readings") ? "/api/telemetry/batch" : "/api/telemetry";
+            return cliente.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + ruta))
+                    .header("Content-Type", "application/json")
+                    .POST(BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                    .build(), BodyHandlers.discarding()).statusCode();
+        }
     }
 
     private ResultActions login(String email, String password) throws Exception {

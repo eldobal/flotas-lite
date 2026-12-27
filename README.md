@@ -62,10 +62,28 @@ docker compose up -d --wait db
 
 En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre avisos iguales) y `app.alerts.no-signal-after` (5 min sin lecturas).
 
+## Publicarlo
+
+`docker-compose.prod.yml` agrega HTTPS con Caddy y una copia diaria de la base, y cierra Swagger y el puerto de PostgreSQL. Necesitas un servidor con Docker y un dominio que apunte a él, con los puertos 80 y 443 abiertos.
+
+1. Guarda en un archivo `.env` junto al compose: `DOMINIO`, `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+2. Arranca:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+   ```
+
+- **Clave de la base:** `DB_PASSWORD` solo se aplica al crear la base. En una que ya existe, cámbiala antes con `ALTER USER flotas PASSWORD '...'`.
+- **Copias:** quedan 14 días en `respaldos/`, en el mismo servidor. Cópialas también a otro lugar. Para restaurar una en una base vacía:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml exec respaldo pg_restore -d flotas --clean --if-exists /respaldos/ARCHIVO.dump
+  ```
+
 ## Probarlo
 
 - **Tests:** `./mvnw verify` (necesita Docker, para la base de Testcontainers).
-- **Swagger:** `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `TU_CLAVE_DEMO`.
+- **Swagger** (solo en local): `http://localhost:8080/swagger-ui.html`. Inicia sesión con `POST /api/auth/login` y pulsa **Authorize**. En el perfil `demo`, el usuario es `demo@flotas.dev` con clave `TU_CLAVE_DEMO`.
 - **Clave GPS de un vehículo demo** (para `POST /api/telemetry`, cabecera `X-Device-Key`): se calcula con la misma `DEMO_PASSWORD`:
 
   ```bash
@@ -94,7 +112,7 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 | `POST /api/telemetry/batch` | Recibir hasta 200 lecturas acumuladas | Clave GPS |
 | `GET/POST /api/geofences` | Listar y crear geocercas | Admin |
 | `GET/PUT/DELETE /api/geofences/{id}` | Ver, editar y desactivar una geocerca | Admin |
-| `GET /api/alerts` | Alertas (`?open=true` solo las no vistas) | Admin; conductor, solo su vehículo |
+| `GET /api/alerts` | Alertas (`?open=true` solo las no vistas). `occurredAt` es cuándo pasó; `createdAt`, cuándo llegó | Admin; conductor, solo su vehículo |
 | `POST /api/alerts/{id}/acknowledge` | Marcar una alerta como vista | Admin |
 | `POST /api/alerts/acknowledge` | Marcar varias alertas como vistas (`{"ids": [...]}`, hasta 500) | Admin |
 | `POST /api/vehicles/{id}/device-key` | Generar una clave GPS nueva; la anterior deja de funcionar | Admin |
@@ -104,6 +122,12 @@ En `application.yml` se ajustan `app.notifications.cooldown` (15 min entre aviso
 Hay dos roles: administrador (`ADMIN`) y conductor (`DRIVER`). Sin permiso, la API responde 403. Una ruta nueva es solo del administrador hasta que se abra en `SecurityConfig`.
 
 Al cambiar la clave, el rol, el vehículo o el estado de un usuario se cierran sus conexiones WebSocket. La app vuelve a conectar, consulta `GET /api/auth/me` y se suscribe según la respuesta. Solo si el servidor rechaza su token llama a `/api/auth/refresh`; si eso también responde 401, hay que volver a iniciar sesión.
+
+Una alerta llega por su tema al crearse y otra vez al reconocerla, con `acknowledgedAt`: el cliente la reemplaza por su `id`.
+
+**Cuándo se avisa:** al entrar a una geocerca, y al salir cuando el vehículo se aleja más de 30 metros (así el ruido del GPS en el borde no repite avisos). Un exceso de velocidad avisa cada 5 minutos mientras siga.
+
+**Login:** 5 claves malas para un correo desde una IP lo bloquean 15 minutos desde esa IP; 50 fallos desde una IP la bloquean entera.
 
 **Salud y métricas:** en otro puerto, `http://localhost:8081/actuator/health` y `/actuator/prometheus`. No llevan autenticación: ese puerto no se publica en internet. Para guardar el historial y graficarlo con Prometheus en `http://localhost:9090`: `docker compose --profile metrics up -d --build`. Detalle en la [etapa 14](docs/etapa-14.md).
 

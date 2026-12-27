@@ -34,7 +34,7 @@ class EmailNotificationAdapter implements NotificationPort {
                 %s
                 Hora: %s
                 Mapa: https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=16/%s/%s
-                """.formatted(alert.message(), alert.createdAt(), alert.lat(), alert.lng(), alert.lat(), alert.lng()));
+                """.formatted(alert.message(), alert.occurredAt(), alert.lat(), alert.lng(), alert.lat(), alert.lng()));
         mail.send(mensaje);
     }
 }

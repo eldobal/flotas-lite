@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -158,7 +159,7 @@ class TelemetryIntegrationTest extends IntegrationTest {
                 .andExpect(status().isBadRequest());
         enviarLote(vehiculo.key(), "{\"lat\":0,\"lng\":0,\"speedKmh\":1,\"heading\":1}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.recordedAtEnTodas").exists());
+                .andExpect(jsonPath("$.errors.readings").exists());
         enviarLote(vehiculo.key()).andExpect(status().isBadRequest());
         enviarLote("clave-ajena", posicion(T1, 1)).andExpect(status().isUnauthorized());
         mvc.perform(conToken(get(ruta + "/positions"))).andExpect(jsonPath("$.length()").value(2));
@@ -201,7 +202,9 @@ class TelemetryIntegrationTest extends IntegrationTest {
     void losViajesSeCalculanDesdeElHistorial() throws Exception {
         var vehiculo = crearVehiculo("TL-0011");
         enviar(vehiculo.key(), posicion(T1, 40)).andExpect(status().isCreated());
-        enviar(vehiculo.key(), posicion("2026-12-22T14:01:00Z", 50)).andExpect(status().isCreated());
+        enviar(vehiculo.key(), """
+                {"lat":-33.45,"lng":-70.65,"speedKmh":50,"heading":180,"recordedAt":"2026-12-22T14:01:00Z"}
+                """).andExpect(status().isCreated()); // 1,1 km más al sur
         var ruta = "/api/vehicles/" + vehiculo.id() + "/trips";
 
         mvc.perform(conToken(get(ruta + "?from=" + T1 + "&to=" + T2)))
@@ -234,6 +237,28 @@ class TelemetryIntegrationTest extends IntegrationTest {
         assertThat(sinSenal(callado)).isEqualTo(2);
     }
 
+    @Test
+    void trasReactivarElSilencioCuentaDesdeEseMomento() throws Exception {
+        var vehiculo = crearVehiculo("TL-0016");
+        var ahora = Instant.now();
+        enviar(vehiculo.key(), posicion(ahora.minus(Duration.ofDays(7)).toString(), 10)).andExpect(status().isCreated());
+        alertas.revisarSenal(ahora); // el silencio de antes de desactivarlo ya tiene su aviso
+        assertThat(sinSenal(vehiculo)).isEqualTo(1);
+
+        mvc.perform(conToken(delete("/api/vehicles/" + vehiculo.id()))).andExpect(status().isNoContent());
+        mvc.perform(conToken(put("/api/vehicles/" + vehiculo.id())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plate\":\"TL-0016\",\"name\":\"Camión\",\"speedLimitKmh\":60,\"active\":true}"))
+                .andExpect(status().isOk());
+        alertas.revisarSenal(Instant.now());
+        assertThat(sinSenal(vehiculo)).isEqualTo(1);
+
+        // Si sigue callado, avisa: el aviso anterior a reactivarlo no lo tapa.
+        alertas.revisarSenal(Instant.now().plus(Duration.ofMinutes(6)));
+        assertThat(jdbc.sql("select message from alerts where vehicle_id = ? order by id desc limit 1")
+                .param(vehiculo.id()).query(String.class).single()).isEqualTo("TL-0016 sin señal hace 6 min");
+        assertThat(sinSenal(vehiculo)).isEqualTo(2);
+    }
+
     private long sinSenal(Vehiculo v) {
         return jdbc.sql("select count(*) from alerts where type = 'NO_SIGNAL' and vehicle_id = ?")
                 .param(v.id()).query(Long.class).single();
@@ -250,7 +275,7 @@ class TelemetryIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.errors.heading").exists());
         enviar(vehiculo.key(), posicion(Instant.now().plusSeconds(3600).toString(), 10))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.recordedAtNotInFuture").exists());
+                .andExpect(jsonPath("$.errors.recordedAt").exists());
     }
 
     @Test
@@ -303,10 +328,10 @@ class TelemetryIntegrationTest extends IntegrationTest {
         enviar(vehiculo.key(), """
                 {"lat":-33.44,"lng":-70.65,"speedKmh":1e999,"heading":180}
                 """).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.speedKmhRazonable").exists());
+                .andExpect(jsonPath("$.errors.speedKmh").exists());
         enviar(vehiculo.key(), posicion("1970-01-01T00:00:00Z", 10))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.recordedAtRazonable").exists());
+                .andExpect(jsonPath("$.errors.recordedAt").exists());
     }
 
     private List<Type> cruces() {

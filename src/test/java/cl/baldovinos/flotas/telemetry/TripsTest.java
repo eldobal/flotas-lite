@@ -62,6 +62,48 @@ class TripsTest {
     }
 
     @Test
+    void estacionarConElGpsApagadoCuentaComoParada() {
+        punto(0, 0.00, 40);
+        punto(1, 0.01, 40);
+        punto(2, 0.02, 0);
+        punto(4, 0.02, 0); // se apaga
+        punto(484, 0.0201, 0); // vuelve 8 horas después, en el mismo lugar
+        punto(485, 0.03, 40);
+        punto(486, 0.04, 40);
+
+        var resumen = Trips.of(puntos);
+
+        assertThat(resumen.trips()).hasSize(2);
+        assertThat(resumen.stops()).singleElement().satisfies(p -> {
+            assertThat(p.start()).isEqualTo(T0.plusSeconds(2 * 60));
+            assertThat(p.end()).isEqualTo(T0.plusSeconds(484 * 60));
+        });
+    }
+
+    @Test
+    void apagarElGpsSinHaberRegistradoLaDetencionTambienEsParada() {
+        punto(0, 0.00, 40);
+        punto(1, 0.01, 20); // última lectura antes de apagarse, aún en marcha
+        punto(61, 0.0101, 5);
+        punto(62, 0.02, 40);
+
+        assertThat(Trips.of(puntos).stops()).hasSize(1);
+        assertThat(Trips.of(puntos).trips()).hasSize(2);
+    }
+
+    @Test
+    void unRuidoDeVelocidadEstandoQuietoNoCortaLaParadaNiCreaViajes() {
+        for (int minuto = 0; minuto <= 60; minuto++) {
+            punto(minuto, minuto % 4 == 0 ? 0.0001 : 0, minuto % 4 == 0 ? 4 : 0);
+        }
+
+        var resumen = Trips.of(puntos);
+
+        assertThat(resumen.trips()).isEmpty();
+        assertThat(resumen.stops()).hasSize(1);
+    }
+
+    @Test
     void sinLecturasOSoloDetenidoNoHayViajes() {
         assertThat(Trips.of(List.of()).trips()).isEmpty();
         punto(0, 0, 0);

@@ -15,7 +15,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 class NotificationAdaptersTest {
 
     private static final AlertResponse ALERTA = new AlertResponse(7L, Alert.Type.OVERSPEED, 3, null,
-            "AB-1234 va a 90 km/h", -33.4, -70.6, Instant.parse("2026-12-24T10:00:00Z"), null);
+            "AB-1234 va a 90 km/h", -33.4, -70.6, Instant.parse("2026-12-24T10:00:00Z"), Instant.parse("2026-12-24T14:00:00Z"), null);
 
     @Test
     void elCorreoLlevaElMensajeYElMapa() {
@@ -27,7 +27,7 @@ class NotificationAdaptersTest {
         verify(smtp).send(enviado.capture());
         assertThat(enviado.getValue().getTo()).containsExactly("jefe@ejemplo.test");
         assertThat(enviado.getValue().getSubject()).contains("AB-1234");
-        assertThat(enviado.getValue().getText()).contains("mlat=-33.4");
+        assertThat(enviado.getValue().getText()).contains("mlat=-33.4").contains("Hora: 2026-12-24T10:00:00Z");
     }
 
 }

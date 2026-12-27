@@ -3,6 +3,7 @@ package cl.baldovinos.flotas.auth;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,8 +31,8 @@ class AuthController {
     @Operation(summary = "Inicia sesión", description = "Devuelve un access token (JWT), un refresh token, el rol y el vehículo asignado.")
     @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos; espera antes de reintentar")
     @PostMapping("/login")
-    LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return auth.login(request.email(), request.password());
+    LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return auth.login(request.email(), request.password(), http.getRemoteAddr());
     }
 
     @Operation(summary = "Renueva la sesión", description = "Entrega un par nuevo de tokens. El refresh token usado deja de servir a los 30 segundos, por si la respuesta se pierde y hay que reintentar. Trae el rol y el vehículo actuales.")
@@ -58,7 +59,7 @@ class AuthController {
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void changePassword(@AuthenticationPrincipal CurrentUser usuario,
-            @Valid @RequestBody UserRequests.ChangePassword request) {
-        users.changeOwnPassword(usuario, request);
+            @Valid @RequestBody UserRequests.ChangePassword request, HttpServletRequest http) {
+        users.changeOwnPassword(usuario, request, http.getRemoteAddr());
     }
 }

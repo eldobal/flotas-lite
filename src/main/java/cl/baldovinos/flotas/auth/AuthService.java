@@ -33,8 +33,8 @@ public class AuthService {
         this.hashFalso = passwords.encode("clave-que-nadie-usa");
     }
 
-    public LoginResponse login(String email, String password) {
-        limiter.verificar(email);
+    public LoginResponse login(String email, String password, String ip) {
+        limiter.verificar(email, ip);
         var user = users.findByEmailIgnoreCase(email.strip());
         boolean valida;
         if (user.isPresent()) {
@@ -44,10 +44,10 @@ public class AuthService {
             valida = false;
         }
         if (!valida) {
-            limiter.fallo(email);
+            limiter.fallo(email, ip);
             throw new InvalidCredentialsException();
         }
-        limiter.exito(email);
+        limiter.exito(email, ip);
         var usuario = user.get();
         return respuesta(usuario, sesiones.crearSesion(usuario));
     }
