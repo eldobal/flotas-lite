@@ -6,7 +6,8 @@ services:
     environment:
       POSTGRES_DB: flotas
       POSTGRES_USER: flotas
-      POSTGRES_PASSWORD: flotas
+      # Solo vale al crear la base: en una que ya existe, se cambia con ALTER USER.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-flotas}
     ports:
       - "127.0.0.1:5432:5432" # solo accesible desde este equipo
     volumes:
@@ -28,7 +29,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/flotas
       DB_USER: flotas
-      DB_PASSWORD: flotas
+      DB_PASSWORD: ${DB_PASSWORD:-flotas}
       # Obligatorio: sin él, compose no arranca. Mínimo 32 caracteres.
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET con al menos 32 caracteres}
       # Primer administrador: solo se crea si no existe ninguno.

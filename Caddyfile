@@ -1,0 +1,4 @@
+# HTTPS automático: Caddy pide y renueva el certificado del dominio. También pasa el WebSocket.
+{$DOMINIO} {
+	reverse_proxy api:8080
+}
