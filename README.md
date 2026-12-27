@@ -1,15 +1,50 @@
 # Flotas Lite
 
-Backend en Spring Boot para rastrear una flota de vehículos: recibe posiciones GPS, detecta cuándo entran o salen de geocercas (zonas en un mapa), genera alertas y las transmite en tiempo real.
+[![CI](https://github.com/eldobal/flotas-lite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eldobal/flotas-lite/actions/workflows/ci.yml)
 
-Está pensado como proyecto de aprendizaje, con una guía por etapa en [`docs/`](docs/). Cada guía explica lo que se construyó, con comparaciones con Flutter.
+API para seguir una flota de vehículos en vivo. Recibe posiciones GPS, detecta cuándo un vehículo entra o sale de una zona, supera su límite de velocidad o pierde la señal, y avisa en tiempo real.
+
+Su cliente es [**flotas-lite-app**](https://github.com/eldobal/flotas-lite-app), una app Flutter para Android e iOS.
+
+> 🇬🇧 Real-time fleet tracking API built with Spring Boot, PostGIS and WebSocket: GPS ingestion, geofence detection, trips, alerts and role-based access. The mobile client is a [Flutter app](https://github.com/eldobal/flotas-lite-app).
+
+| Mapa en vivo | Recorrido de un viaje | Alertas |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/mapa.jpg" width="200" alt="Mapa de Santiago con dos vehículos y una geocerca"> | <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/recorrido.jpg" width="200" alt="Recorrido de un viaje en el mapa"> | <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/alertas.jpg" width="200" alt="Lista de alertas pendientes"> |
+
+<sub>Pantallas de la app con datos de ejemplo.</sub>
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  GPS["GPS del vehículo"] -->|"HTTP + clave del dispositivo"| T["Telemetría"]
+  T --> DB[("PostgreSQL<br/>+ PostGIS")]
+  T -->|evento| A["Geocercas y alertas"]
+  A --> DB
+  T -->|"al confirmar"| L["Tiempo real"]
+  A -->|"al confirmar"| L
+  A -->|"al confirmar"| M["Correo"]
+  L -->|"STOMP sobre WebSocket"| App["App Flutter"]
+  App -->|"REST + JWT"| API["API REST"]
+  API --> DB
+```
+
+## Decisiones técnicas
+
+- **Geocercas en PostGIS, no en Java.** La base resuelve qué zonas contienen cada punto, con un índice espacial. La salida se avisa a más de 30 metros del borde, para que el ruido del GPS no repita alertas.
+- **Avisar solo lo que se guardó.** Las alertas de geocerca y velocidad se crean en la misma transacción que la lectura. El WebSocket y el correo salen después de confirmarla, así nadie recibe un aviso de algo que no quedó en la base.
+- **Sesiones que se pueden cerrar.** Cada renovación cambia el refresh token, que se guarda como hash. Si uno ya usado reaparece pasados 30 segundos, se cierra toda la sesión.
+- **Permisos cerrados por defecto.** Una ruta nueva es solo del administrador hasta que se abra. El conductor ve únicamente su vehículo, también por WebSocket.
+- **Tests contra una base real.** Los de integración usan PostGIS en Testcontainers, no una base en memoria.
 
 ## Stack
 
 - Java 21, Spring Boot 4.2, Spring Security con JWT
 - PostgreSQL 17 con PostGIS, migraciones con Flyway
-- WebSocket con STOMP para el tiempo real
-- Tests de integración con Testcontainers (una base PostGIS real)
+- WebSocket con STOMP
+- JUnit y Testcontainers, GitHub Actions
+- Docker Compose, Caddy (HTTPS) y Prometheus
 
 ## Requisitos
 
