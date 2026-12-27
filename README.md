@@ -17,7 +17,7 @@ Su cliente es [**flotas-lite-app**](https://github.com/eldobal/flotas-lite-app),
 ## Cómo funciona
 
 ```mermaid
-flowchart LR
+flowchart TB
   GPS["GPS del vehículo"] -->|"HTTP + clave del dispositivo"| T["Telemetría"]
   T --> DB[("PostgreSQL<br/>+ PostGIS")]
   T -->|evento| A["Geocercas y alertas"]
