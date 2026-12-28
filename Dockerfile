@@ -4,7 +4,7 @@ WORKDIR /app
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
 # Sin unzip, mvnw baja un .tar.gz y el checksum del .zip falla.
-RUN apt-get update -qq && apt-get install -y -qq unzip >/dev/null && rm -rf /var/lib/apt/lists/*
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip >/dev/null && rm -rf /var/lib/apt/lists/*
 RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
 COPY src src
 # Los tests los corre el CI; aquí solo se empaqueta el jar.
