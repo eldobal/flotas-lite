@@ -46,7 +46,7 @@ flowchart TB
 
 ## Stack
 
-- Java 21, Spring Boot 4.2, Spring Security con JWT
+- Java 21 (la imagen de Docker se ejecuta con Java 25), Spring Boot 4.2, Spring Security con JWT
 - PostgreSQL 17 con PostGIS, migraciones con Flyway
 - WebSocket con STOMP
 - JUnit y Testcontainers, GitHub Actions

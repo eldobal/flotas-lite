@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25' # la misma de la imagen; el código se compila para Java 21
           cache: maven
 
       - name: Tests (con PostGIS real, en Testcontainers)
@@ -39,8 +39,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./mvnw -B sonar:sonar
 
-      - name: Construir la imagen
-        run: docker build -t flotas-lite:ci .
+      # Falla si la API no queda sana: así se nota un HEALTHCHECK roto antes de publicar.
+      - name: Construir la imagen y arrancarla
+        run: |
+          export JWT_SECRET=$(openssl rand -hex 32)
+          docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs api; docker inspect -f '{{json .State.Health}}' "$(docker compose ps -aq api)"; exit 1; }
 
       - name: Subir reportes si fallan los tests
         if: failure()
