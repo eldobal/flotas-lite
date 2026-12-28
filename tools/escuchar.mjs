@@ -1,10 +1,13 @@
 // Escucha /topic/fleet y /topic/alerts como lo haría la app de un administrador. Sin dependencias (Node 22).
-// Uso: node tools/escuchar.mjs <correo> <clave> [http://localhost:8080]
-const [, , email, password, base = 'http://localhost:8080'] = process.argv;
-if (!email || !password) {
-  console.error('Uso: node tools/escuchar.mjs <correo> <clave> [url]');
+// Uso: node tools/escuchar.mjs <correo> <clave> [puerto]
+// Solo habla con este equipo: así la clave nunca sale hacia otro servidor.
+const [, , email, password, puertoPedido = '8080'] = process.argv;
+const puerto = Number(puertoPedido);
+if (!email || !password || !Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
+  console.error('Uso: node tools/escuchar.mjs <correo> <clave> [puerto]');
   process.exit(1);
 }
+const base = `http://localhost:${puerto}`;
 
 const login = await fetch(`${base}/api/auth/login`, {
   method: 'POST',
