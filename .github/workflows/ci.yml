@@ -32,7 +32,8 @@ jobs:
       # Solo corre si existe el secreto SONAR_TOKEN (los PR de forks y de Dependabot no lo reciben).
       # Antes de crearlo hay que apagar el análisis automático en SonarQube Cloud: no admite los dos a la vez.
       - name: Análisis de SonarQube Cloud
-        if: env.CON_SONAR == 'true'
+        # En una rama con PR, el push y el PR lanzan el CI: basta con analizar el PR.
+        if: env.CON_SONAR == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
