@@ -20,4 +20,9 @@ class DemoKeysTest {
     void sinDemoPasswordNoSeGeneraNingunaClave() {
         assertThatThrownBy(() -> DemoKeys.claveDe(" ", "SIM-001")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void unaDemoPasswordAusenteTampocoSirve() {
+        assertThatThrownBy(() -> DemoKeys.claveDe(null, "SIM-001")).isInstanceOf(IllegalStateException.class);
+    }
 }

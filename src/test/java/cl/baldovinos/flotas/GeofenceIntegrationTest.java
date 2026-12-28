@@ -53,7 +53,11 @@ class GeofenceIntegrationTest extends IntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "[]",
+            "null",
             "[null]",
+            "[[[-70.7,-33.5],null,[-70.6,-33.4],[-70.7,-33.5]]]", // un punto vacío
+            "[[[-70.7,-33.5],[-70.6],[-70.6,-33.4],[-70.7,-33.5]]]", // un punto sin latitud
+            "[[[-190,-33.5],[-70.6,-33.5],[-70.6,-33.4],[-190,-33.5]]]", // longitud fuera de rango
             "[[[-70.7,-33.5],[-70.6,-33.5],[-70.7,-33.5]]]", // pocos puntos
             "[[[-70.7,-33.5],[-70.6,-33.5],[-70.6,-33.4],[-70.7,-33.4]]]", // sin cerrar
             "[[[-33.5,-70.7],[-33.5,-190],[-33.4,-70.6],[-33.5,-70.7]]]", // fuera de rango
@@ -91,5 +95,18 @@ class GeofenceIntegrationTest extends IntegrationTest {
 
     private MockHttpServletRequestBuilder conToken(MockHttpServletRequestBuilder request) {
         return request.header("Authorization", "Bearer " + token);
+    }
+
+    @Test
+    void editarPuedeDesactivarYSiNoExisteDa404() throws Exception {
+        var body = crear(CUADRADO).andReturn().getResponse().getContentAsString();
+        var url = "/api/geofences/" + JsonPath.<Integer>read(body, "$.id");
+        var inactiva = """
+                {"name":"Patio","area":{"type":"Polygon","coordinates":%s},
+                 "alertOnEnter":true,"alertOnExit":true,"active":false}
+                """.formatted(CUADRADO);
+
+        enviar(put(url), inactiva).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        enviar(put("/api/geofences/999999"), inactiva).andExpect(status().isNotFound());
     }
 }

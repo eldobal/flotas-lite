@@ -1,5 +1,8 @@
 package cl.baldovinos.flotas.common;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +25,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/denegado")
         void denegar() {
             throw new AccessDeniedException("no");
+        }
+    }
+
+    @Test
+    void unErrorInesperadoDa500SinRevelarElDetalle() throws Exception {
+        MockMvcBuilders.standaloneSetup(new Roto()).setControllerAdvice(new GlobalExceptionHandler()).build()
+                .perform(get("/roto")).andExpect(status().isInternalServerError())
+                .andExpect(content().string(not(containsString("dato interno"))));
+    }
+
+    @RestController
+    static class Roto {
+        @GetMapping("/roto")
+        void fallar() {
+            throw new IllegalStateException("dato interno");
         }
     }
 }

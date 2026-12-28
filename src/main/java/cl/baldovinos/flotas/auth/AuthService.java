@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.auth;
 
+import cl.baldovinos.flotas.common.RandomKeys;
 import java.time.Instant;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -30,7 +31,7 @@ public class AuthService {
         this.jwt = jwt;
         this.sesiones = sesiones;
         this.limiter = limiter;
-        this.hashFalso = passwords.encode("clave-que-nadie-usa");
+        this.hashFalso = passwords.encode(RandomKeys.generate());
     }
 
     public LoginResponse login(String email, String password, String ip) {
