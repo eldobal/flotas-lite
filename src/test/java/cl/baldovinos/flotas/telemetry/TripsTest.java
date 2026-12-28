@@ -111,4 +111,11 @@ class TripsTest {
         assertThat(Trips.of(puntos).trips()).isEmpty();
         assertThat(Trips.of(puntos).stops()).hasSize(1);
     }
+
+    @Test
+    void unaSolaLecturaNoEsUnViaje() {
+        punto(0, 0, 40);
+
+        assertThat(Trips.of(puntos).trips()).isEmpty();
+    }
 }

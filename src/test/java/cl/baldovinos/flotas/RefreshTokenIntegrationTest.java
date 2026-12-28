@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cl.baldovinos.flotas.auth.RefreshTokenService;
 import cl.baldovinos.flotas.auth.RefreshToken;
 import cl.baldovinos.flotas.auth.RefreshTokenRepository;
 import cl.baldovinos.flotas.common.RandomKeys;
@@ -20,6 +21,9 @@ class RefreshTokenIntegrationTest extends IntegrationTest {
 
     @Autowired
     RefreshTokenRepository tokens;
+
+    @Autowired
+    RefreshTokenService sesiones;
 
     private record Sesion(String accessToken, String refreshToken) {
     }
@@ -113,5 +117,18 @@ class RefreshTokenIntegrationTest extends IntegrationTest {
 
     private static String json(String token) {
         return "{\"refreshToken\":\"%s\"}".formatted(token);
+    }
+
+    @Test
+    void laLimpiezaBorraSoloLosTokensVencidos() throws Exception {
+        var vigente = login().refreshToken();
+        long userId = users.findByEmailIgnoreCase(EMAIL).orElseThrow().getId();
+        var vencido = RandomKeys.hash(RandomKeys.generate());
+        tokens.saveAndFlush(new RefreshToken(userId, vencido, UUID.randomUUID(), 0, Instant.now().minusSeconds(60)));
+
+        sesiones.borrarVencidos();
+
+        assertThat(tokens.findByTokenHash(vencido)).isEmpty();
+        assertThat(tokens.findByTokenHash(RandomKeys.hash(vigente))).isPresent();
     }
 }

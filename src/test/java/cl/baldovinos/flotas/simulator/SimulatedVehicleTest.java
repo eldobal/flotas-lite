@@ -1,5 +1,6 @@
 package cl.baldovinos.flotas.simulator;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -76,5 +77,14 @@ class SimulatedVehicleTest {
 
     private static org.assertj.core.data.Offset<Double> within(double v) {
         return org.assertj.core.data.Offset.offset(v);
+    }
+
+    @Test
+    void unaRutaSinLargoSeRechaza() {
+        var quieta = new Routes.Ruta("T-2", "Quieta", 60, 50, List.of(new double[] {0, 0}, new double[] {0, 0}));
+        var azar = new Random(1);
+
+        assertThatThrownBy(() -> new SimulatedVehicle(quieta, azar))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("T-2");
     }
 }

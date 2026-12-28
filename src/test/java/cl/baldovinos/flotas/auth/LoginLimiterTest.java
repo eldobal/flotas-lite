@@ -58,4 +58,13 @@ class LoginLimiterTest {
             limiter.fallo(correo, ip);
         }
     }
+
+    @Test
+    void laLimpiezaProgramadaConservaLosFallosRecientes() {
+        fallar("ana@x.cl", "10.0.0.1", 1);
+
+        limiter.limpiar();
+
+        assertThat(limiter.registros()).isEqualTo(2);
+    }
 }

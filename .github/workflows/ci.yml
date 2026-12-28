@@ -11,8 +11,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      CON_SONAR: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # SonarQube usa el historial para saber qué código es nuevo
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -24,6 +28,16 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -B verify
+
+      # Solo corre si existe el secreto SONAR_TOKEN (los PR de forks y de Dependabot no lo reciben).
+      # Antes de crearlo hay que apagar el análisis automático en SonarQube Cloud: no admite los dos a la vez.
+      - name: Análisis de SonarQube Cloud
+        # En una rama con PR, el push y el PR lanzan el CI: basta con analizar el PR.
+        if: env.CON_SONAR == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./mvnw -B sonar:sonar
 
       - name: Construir la imagen
         run: docker build -t flotas-lite:ci .
