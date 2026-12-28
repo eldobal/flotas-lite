@@ -8,6 +8,12 @@ Su cliente es [**flotas-lite-app**](https://github.com/eldobal/flotas-lite-app),
 
 > 🇬🇧 Real-time fleet tracking API built with Spring Boot, PostGIS and WebSocket: GPS ingestion, geofence detection, trips, alerts and role-based access. The mobile client is a [Flutter app](https://github.com/eldobal/flotas-lite-app).
 
+<p align="center">
+  <img src="docs/demo.gif" width="280" alt="Demo: los vehículos se mueven en el mapa, uno entra a una geocerca, otro sale y supera su límite, y llegan las alertas">
+</p>
+
+<p align="center"><sub>Datos simulados, con el movimiento acelerado.</sub></p>
+
 | Mapa en vivo | Recorrido de un viaje | Alertas |
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/mapa.jpg" width="200" alt="Mapa de Santiago con dos vehículos y una geocerca"> | <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/recorrido.jpg" width="200" alt="Recorrido de un viaje en el mapa"> | <img src="https://raw.githubusercontent.com/eldobal/flotas-lite-app/main/docs/capturas/alertas.jpg" width="200" alt="Lista de alertas pendientes"> |
